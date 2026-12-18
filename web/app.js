@@ -911,10 +911,15 @@ function roleTxt(r){ return POS[r]||''; }
 async function openPlayerSheet(puuid, champId, pos){
   const d = modal('Scheda giocatore', `<div class="loading"><span class="spinner"></span></div>`);
   d.querySelector('.box').classList.add('psbox');
-  const mode = selState().mode, u = S.ui; u.minib = u.minib||{};
-  const bkey = `${champId}|${isPos(mode)?pos:''}|${mode}|${u.selTier}`;
-  const bp = champId && !u.minib[bkey]?.b ? api(`/api/champion?id=${champId}&mode=${mode}&tier=${u.selTier}&pos=${isPos(mode)?pos:''}&vs=0&personal=0`).then(x=>{ u.minib[bkey]={b:x?.build}; }).catch(()=>{}) : null;
-  let p; try{ [p] = await Promise.all([api(`/api/cs/player?puuid=${encodeURIComponent(puuid)}&champ=${champId||0}&pos=${pos||''}`), bp]); }catch(e){ d.querySelector('.body').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const mode = selState().mode, u = S.ui; u.minib = u.minib||{}; u.selTier = u.selTier || 'auto';
+  const tier = u.selTier;
+  const bkey = `${champId}|${isPos(mode)?pos:''}|${mode}|${tier}`;
+  // la build arriva quando è pronta: la scheda non la aspetta
+  const bp = champId && !u.minib[bkey]?.b ? api(`/api/champion?id=${champId}&mode=${mode}&tier=${tier}&pos=${isPos(mode)?pos:''}&vs=0&personal=0`).then(x=>{ u.minib[bkey]={b:x?.build}; }).catch(()=>{}) : null;
+  if(bp) bp.then(()=>{ const slot = d.querySelector('#psbuild'); if(slot && u.minib[bkey]?.b){ const mb2 = miniBuild(champId, pos, mode); if(mb2) slot.innerHTML = `<div class="psh mt12">Build di ${esc(champ(champId).name)}</div>${mb2}`; } });
+  let p; try{ p = await api(`/api/cs/player?puuid=${encodeURIComponent(puuid)}&champ=${champId||0}&pos=${pos||''}`); }catch(e){ d.querySelector('.body').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  if(!p){ d.querySelector('.body').innerHTML = `<div class="empty">Dati del giocatore non disponibili.</div>`; return; }
+  try{
   const g = p.wins+p.losses, wr = g ? p.wins/g : 0;
   const rk = p.tier && p.tier!=='NONE' ? `${TIER_IT[p.tier]||p.tier}${['MASTER','GRANDMASTER','CHALLENGER'].includes(p.tier)?'':' '+(p.division||'')} · ${p.lp} LP` : 'Senza rango';
   const st = p.stats||{}, cm = p.champMastery;
@@ -942,12 +947,13 @@ async function openPlayerSheet(puuid, champId, pos){
       <div class="card pscol"><div class="psh bad">▼ Punti deboli</div>${pts(p.weak,'bad')}</div>
     </div>
     ${p.masteries?.length?`<div class="psh mt12">Maestrie</div><div class="psmast">${p.masteries.map(m=>`<div class="psm ${m.champion===champId?'on':''}">${ci(m.champion)}<b class="small">${esc(champ(m.champion).name)}</b><span class="tiny dim">M${m.level} · ${num(m.points)}</span></div>`).join('')}</div>`:''}
-    ${mb?`<div class="psh mt12">Build di ${esc(champ(champId).name)}</div>${mb}`:''}
+    <div id="psbuild">${mb?`<div class="psh mt12">Build di ${esc(champ(champId).name)}</div>${mb}`:''}</div>
     <div class="psh mt12">Ultime partite</div>
     <div class="psgames">${games.length?games.map(x=>{ const m=Math.max(1,x.dur/60); return `<div class="psg ${x.win?'w':'l'}">${ci(x.champion,'s')}
       <div class="sp" style="min-width:0"><b class="small ${x.win?'good':'bad'}">${x.win?'Vittoria':'Sconfitta'}</b><div class="tiny dim">${QNAME[x.queue]||'Altro'}${x.role?' · '+roleTxt(x.role):''} · ${ago(x.when)}</div></div>
       <div class="pskda"><b class="small">${x.k}/<span class="bad">${x.d}</span>/${x.a}</b><div class="tiny dim">${x.cs} CS · ${f1(x.cs/m)}/min</div></div>
       <div class="psitems">${(x.items||[]).map(id=>`<img src="${iImg(id)}" title="${esc(S.items[id]?.name||'')}">`).join('')}</div></div>`; }).join(''):'<div class="tiny dim">Cronologia non disponibile.</div>'}</div>`;
+  }catch(e){ console.error(e); d.querySelector('.body').innerHTML = `<div class="empty">Errore nella scheda: ${esc(e.message)}</div>`; }
 }
 const QNAME = {420:'Solo/Duo',440:'Flex',400:'Normale',430:'Normale',490:'Rapida',480:'Rapida',700:'Clash',450:'ARAM',1700:'Arena',1710:'Arena',900:'URF',1900:'URF',2400:'Mayhem'};
 function sugg3Shell(){
