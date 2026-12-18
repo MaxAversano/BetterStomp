@@ -262,6 +262,7 @@ type OTeams struct {
 	Enemy []OTeamRow `json:"enemy"`
 	AvgA  string     `json:"avgAlly,omitempty"`
 	AvgE  string     `json:"avgEnemy,omitempty"`
+	Sides bool       `json:"sides,omitempty"` // con Tab: alleati sul bordo sinistro, nemici sul destro (fuori dalla tabella)
 }
 
 type OTeamRow struct {
@@ -668,6 +669,15 @@ func buildOverlayModel(preview bool) OverlayModel {
 			{Name: "Nemico", Champion: 122, Team: 2, Tier: "DIAMOND", Division: "IV", Wins: 90, Losses: 81},
 		}, o))
 	}
+	// tenendo premuto Tab: ranghi dei dieci giocatori ai lati dello schermo, fuori dalla tabella del gioco
+	if tabHeld && !showLoad && !preview && o.Loading.On {
+		if ro := rosterCached(); ro != nil && len(ro.Allies)+len(ro.Enemies) > 0 {
+			w := loadingWidgetRoster(ro, o)
+			w.Teams.Sides = true
+			w.ID, w.Key, w.Icons, w.Title = "tabranks", "", false, ""
+			m.Widgets = append(m.Widgets, w)
+		}
+	}
 	// statistiche squadre (Ctrl+T)
 	if showLoad && !preview && o.Loading.On {
 		lobby := getClientState().Lobby
@@ -1004,6 +1014,27 @@ func mainWidget(o OverlaySettings, d *LiveData, me *LivePlayer, gt float64, obj 
 		for _, l := range w.Lines {
 			if l.Text == "GPM" || l.Text == "KP" || l.Text == "LVL" {
 				c.Rows = append(c.Rows, l)
+			}
+		}
+		// oro speso in oggetti rispetto all'avversario di corsia
+		if me.Position != "" {
+			val := func(p LivePlayer) int {
+				t := 0
+				for _, it := range p.Items {
+					if info, ok := itemInfo(it.ItemID); ok {
+						t += info.Gold.Total * maxI(1, it.Count)
+					} else {
+						t += it.Price * maxI(1, it.Count)
+					}
+				}
+				return t
+			}
+			for _, p := range d.AllPlayers {
+				if p.Team != me.Team && p.Position == me.Position {
+					l := diffLine("OGGETTI vs "+strings.ToUpper(p.ChampionName), val(*me)-val(p))
+					l.Bold = true
+					c.Rows = append(c.Rows, l)
+				}
 			}
 		}
 		w.Card, w.Lines, w.Title, w.Width = c, nil, "", 220

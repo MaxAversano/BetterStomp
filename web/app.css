@@ -730,3 +730,13 @@ body.csfocus .side{display:none}
 .lvform{display:flex;gap:3px;margin-top:2px}.lvform i{width:7px;height:7px;border-radius:2px;background:#FF5C7A}.lvform i.w{background:#3EE6A0}
 .mt2{margin-top:2px}.ell{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media(max-width:1100px){.livegrid{grid-template-columns:1fr}}
+
+.advbox{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.adv{display:flex;flex-direction:column;gap:1px}.adv b{font-size:12.5px}
+.riskbox{margin:6px 0 8px;padding:8px 12px;border-radius:10px;background:rgba(255,181,71,.08);border:1px solid rgba(255,181,71,.3);font-size:12.5px}
+
+.sgpool{margin-bottom:10px;padding-bottom:8px;border-bottom:1px dashed var(--line)}
+
+.pgtip{padding:8px 12px;border-radius:10px;background:rgba(124,108,255,.09);border:1px solid rgba(124,108,255,.28);margin-bottom:10px}
+.sbar{height:7px;border-radius:4px;background:#2C2F3A;overflow:hidden}.sbar i{display:block;height:100%;border-radius:4px}.sbar i.g{background:var(--good)}.sbar i.b{background:var(--bad)}
+.dmap{width:150px;height:150px;flex:none;border-radius:10px;background:#0d0f16}

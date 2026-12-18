@@ -23,6 +23,13 @@ type CSSuggestReq struct {
 	Opponent int      `json:"opponent"`
 	Allies   []CSAlly `json:"allies"`
 	Exclude  []int    `json:"exclude"`
+	Pool     []CSPool `json:"pool"` // i tuoi campioni (dal profilo)
+}
+
+type CSPool struct {
+	Champ int `json:"champ"`
+	Games int `json:"games"`
+	Wins  int `json:"wins"`
 }
 
 type CSPick struct {
@@ -39,6 +46,7 @@ type CSSuggest struct {
 	Matchup []CSPick `json:"matchup"`
 	Comp    []CSPick `json:"comp"`
 	Meta    []CSPick `json:"meta"`
+	Pool    []CSPick `json:"pool"`
 }
 
 func snakeName(n string) string {
@@ -241,6 +249,62 @@ func csSuggest(q CSSuggestReq) CSSuggest {
 		}()
 	}
 	wg.Wait()
+	// dal tuo pool: i campioni che giochi davvero, ordinati per il matchup (o per la forza nel ruolo)
+	{
+		var mu sync.Mutex
+		var pw sync.WaitGroup
+		for _, pc := range q.Pool {
+			if ex[pc.Champ] || pc.Champ == 0 {
+				continue
+			}
+			pc := pc
+			pw.Add(1)
+			go func() {
+				defer pw.Done()
+				p := CSPick{Champion: pc.Champ}
+				mine := ""
+				if pc.Games > 0 {
+					mine = fmt.Sprintf("tu: %d partite · %d%%", pc.Games, int(100*float64(pc.Wins)/float64(pc.Games)+0.5))
+				}
+				b, inRole := base[pc.Champ]
+				if inRole {
+					p.Tier = b.Tier
+				}
+				if q.Opponent > 0 {
+					m, ok := opggMatchup(pc.Champ, q.Opponent, pos)
+					if !ok || m.N < 80 {
+						if !inRole {
+							return
+						}
+						p.WinRate, p.Games, p.Score = b.WinRate, b.Games, 0.45+b.WinRate*0.1
+						p.Detail = "pochi dati sul matchup · " + mine
+					} else {
+						p.WinRate, p.Games = float64(m.W)/float64(m.N), m.N
+						p.Score = (float64(m.W) + 0.5*300) / (float64(m.N) + 300)
+						p.Detail = fmt.Sprintf("%.1f%% contro %s · %s", p.WinRate*100, champName(q.Opponent), mine)
+					}
+				} else {
+					if !inRole {
+						return
+					}
+					p.WinRate, p.Games, p.Score = b.WinRate, b.Games, b.Score
+					p.Detail = fmt.Sprintf("Tier %s nel ruolo · %s", b.Tier, mine)
+				}
+				// chi giochi bene conta di più
+				if pc.Games >= 5 {
+					p.Score += (float64(pc.Wins)/float64(pc.Games) - 0.5) * 0.05
+				}
+				mu.Lock()
+				res.Pool = append(res.Pool, p)
+				mu.Unlock()
+			}()
+		}
+		pw.Wait()
+		sort.Slice(res.Pool, func(i, j int) bool { return res.Pool[i].Score > res.Pool[j].Score })
+		if len(res.Pool) > 5 {
+			res.Pool = res.Pool[:5]
+		}
+	}
 	sort.Slice(res.Matchup, func(i, j int) bool { return res.Matchup[i].Score > res.Matchup[j].Score })
 	if len(res.Matchup) > 8 {
 		res.Matchup = res.Matchup[:8]

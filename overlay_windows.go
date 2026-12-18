@@ -358,6 +358,9 @@ func paintOverlay(hdc uintptr) {
 			var ic []iconHit
 			if w.Card != nil {
 				r, ic = drawCard(mem, w, x, y, k, interactive, s)
+			} else if w.Teams.Sides {
+				drawTeamSides(mem, w, k)
+				continue
 			} else {
 				r, ic = drawTeams(mem, w, x, y, k, interactive, s)
 			}

@@ -290,7 +290,7 @@ async function pageLive(m, r, soft){
         ${mm.tip?`<div class="small muted mt4">💡 ${esc(mm.tip)}</div>`:''}</div>
       <button class="btn sm" data-act="livebuild" data-c="${d.myChamp}" data-vs="${mm.opponent}" data-pos="${esc(d.myPos)}">Build contro ${esc(champ(mm.opponent).name)}</button></div>` : '';
   const dmg = list => { const r = teamDamage(list.map(p=>p.champion).filter(Boolean)); return r===null?'':`<div class="dmgbar" title="Danni fisici / magici"><i style="width:${Math.round(r*100)}%"></i></div><div class="tiny dim">${Math.round(r*100)}% fisici · ${100-Math.round(r*100)}% magici</div>`; };
-  const col = (list, side) => `<div class="card livecol ${side}"><div class="lch"><b>${side==='ally'?'La tua squadra':'Squadra nemica'}</b><span class="sp"></span><span class="small dim">${esc((side==='ally'?d.avgAlly:d.avgEnemy)||'')}</span></div>${dmg(list)}
+  const col = (list, side) => `<div class="card livecol ${side}"><div class="lch"><b>${side==='ally'?'La tua squadra':'Squadra nemica'}</b><span class="sp"></span><span class="small dim">${esc((side==='ally'?d.avgAlly:d.avgEnemy)||'')}</span></div>${dmg(list)}${side==='enemy'?enemyAdvice(list.map(p=>p.champion)):allyRisk(list.filter(p=>!p.me))}
     <div class="col gap6 mt8">${list.map((p,i)=>liveRow(p, side, i)).join('')}</div></div>`;
   put($('#livebody'), `${mu}<div class="grid2 mt12 livegrid">${col(d.allies,'ally')}${col(d.enemies,'enemy')}</div>
     <div class="tiny dim mt8" style="text-align:center">Clicca un giocatore per la sua scheda completa · si aggiorna ogni 15 secondi</div>`, soft);
@@ -358,7 +358,7 @@ function profileHTML(p){
           ${p.source==='client'?`<button class="btn ghost sm" data-act="refreshprof">↻ Aggiorna</button>`:''}
         </div></div></div>
       <div class="row wrap mt">${rc('Classificata Solo/Duo',solo)}${rc('Classificata Flex',flex)}</div></div>
-    ${p.source==='client'&&!S.ui.search?`<div class="grid2 mt2">${trendCard(p)}${eloCard(p)}</div>${metaCard(p)}`:''}
+    ${p.source==='client'&&!S.ui.search?`<div class="grid2 mt2">${trendCard(p)}${eloCard(p)}</div><div class="grid2 mt2">${sessionCard(p)}${deathsCard()}</div>${metaCard(p)}`:''}
     <div class="row mt2 mb"><div class="seg" id="ptabs">${tabs.map(([k,l])=>`<button data-act="ptab" data-k="${k}" class="${S.ui.ptab===k?'on':''}">${l}</button>`).join('')}</div></div>
     <div id="ptab">${profileTab(p)}</div>`;
 }
@@ -419,13 +419,59 @@ async function maybePostGame(p){
   const target = me.pos==='JUNGLE'?5.5:me.pos==='UTILITY'?1.5:7;
   const kp = (()=>{ const tk = m.parts.filter(x=>x.team===me.team).reduce((a,x)=>a+x.k,0); return tk? (me.k+me.a)/tk : 0; })();
   const grade = (()=>{ let s = 0; s += Math.min(1.2, ((me.k+me.a)/Math.max(1,me.d))/4); s += me.pos==='UTILITY'?0.5:Math.min(1.2, csm/target); s += Math.min(1, kp/0.55); s += me.win?0.3:0; const g = s/3.7; return g>=.95?'S+':g>=.85?'S':g>=.75?'A':g>=.62?'B':g>=.5?'C':'D'; })();
-  modal(m.remake?'Remake':me.win?'Vittoria':'Sconfitta', `<div class="pg">
+  // un solo consiglio: la cosa andata peggio rispetto al riferimento
+  const tip = (()=>{ if(m.remake) return '';
+    const b = S.ui.benchKey?.startsWith((me.pos||'')+'|') ? S.ui.bench : null;
+    const c = [];
+    if(me.pos!=='UTILITY'){ const ref = b?.csm || target; if(csm < ref*0.85) c.push([1-csm/ref, `CS/min ${csm.toFixed(1).replace('.',',')} contro ${ref.toFixed(1).replace('.',',')}: concentrati sull'ultimo colpo ai minion tra un'azione e l'altra, è oro gratis.`]); }
+    if(me.d >= 7) c.push([Math.min(1,(me.d-5)/8), `${me.d} morti: la prossima volta, quando sei in vantaggio, gioca per non morire invece che per l'uccisione in più.`]);
+    const kref = b?.kp || 0.5; if(kp < kref*0.75 && mins>18) c.push([1-kp/kref, `Partecipazione ${pct(kp,0)}: segui di più i combattimenti per draghi e Barone.`]);
+    const vref = me.pos==='UTILITY'?2:me.pos==='JUNGLE'?1.2:0.8; if(me.vision/mins < vref*0.7) c.push([1-(me.vision/mins)/vref, `Visione ${(me.vision/mins).toFixed(1).replace('.',',')}/min: compra e piazza più ward di controllo.`]);
+    c.sort((a,b)=>b[0]-a[0]); return c[0]?.[1] || (me.win ? 'Partita solida: continua così.' : ''); })();
+  modal(m.remake?'Remake':me.win?'Vittoria':'Sconfitta', `<div class="pg">${tip?`<div class="pgtip">🎯 <b>Per la prossima:</b> ${esc(tip)}</div>`:''}
     <div class="row" style="gap:14px">${ci(me.champ,'l')}<div class="sp"><b style="font-size:16px">${esc(champ(me.champ).name)}</b><div class="small muted">${esc(qName(m.queue,m.mode))} · ${dur(m.duration)}</div></div>
       <div class="pggrade">${grade}</div>${lp!==null?`<div class="pglp ${lp>=0?'good':'bad'}">${lp>=0?'+':''}${lp} LP</div>`:''}</div>
     <div class="stats mt12"><div class="stat"><div class="k">KDA</div><div class="v">${me.k}/${me.d}/${me.a}</div></div>
       <div class="stat"><div class="k">CS/min</div><div class="v ${me.pos==='UTILITY'||csm>=target?'good':'bad'}">${csm.toFixed(1).replace('.',',')}</div><div class="tiny dim">obiettivo ${String(target).replace('.',',')}</div></div>
       <div class="stat"><div class="k">Partecipazione</div><div class="v">${pct(kp,0)}</div></div><div class="stat"><div class="k">Visione</div><div class="v">${me.vision}</div></div></div>
     <div class="mt12">${analysisHTML(m)}</div></div>`);
+}
+
+/* ----- obiettivo della sessione di oggi ----- */
+function sessionCard(p){
+  const t0 = new Date(); t0.setHours(0,0,0,0);
+  const ms = (p.matches||[]).filter(m=>!m.remake && m.start >= t0.getTime() && [420,440,400,430,490].includes(m.queue));
+  const pos = p.roles?.main, o = S.settings?.overlay||{};
+  const goal = o.csGoalValue>0 ? o.csGoalValue : (S.ui.benchKey?.startsWith((pos||'')+'|') && S.ui.bench?.csm) || (pos==='JUNGLE'?5.5:7);
+  if(!ms.length) return `<div class="card mb"><div class="ctitle"><h2>Sessione di oggi</h2></div><div class="small dim">Nessuna partita oggi. Obiettivo CS/min: <b>${goal.toFixed(1).replace('.',',')}</b> · <a href="#/overlay">cambialo</a></div></div>`;
+  let w=0, mins=0, cs=0, d=0, hit=0;
+  for(const m of ms){ const mm=m.duration/60; w+=m.win?1:0; mins+=mm; cs+=m.me.cs; d+=m.me.d; if(m.me.pos!=='UTILITY' && m.me.cs/mm>=goal) hit++; }
+  const csm = cs/mins, sup = ms.every(m=>m.me.pos==='UTILITY');
+  const f1 = v=>v.toFixed(1).replace('.',',');
+  return `<div class="card mb"><div class="ctitle"><h2>Sessione di oggi</h2><span class="sp"></span><span class="small"><b class="good">${w}V</b> - <b class="bad">${ms.length-w}S</b></span></div>
+    ${sup?'':`<div class="row" style="align-items:baseline;gap:6px"><b style="font-size:28px" class="${csm>=goal?'good':'bad'}">${f1(csm)}</b><span class="small dim">CS/min di media · obiettivo ${f1(goal)}</span></div>
+    <div class="sbar mt4"><i style="width:${Math.min(100,csm/goal*100)}%" class="${csm>=goal?'g':'b'}"></i></div>
+    <div class="tiny dim mt4">Obiettivo raggiunto in ${hit} partite su ${ms.length} · <a href="#/overlay">cambia obiettivo</a></div>`}
+    <div class="small mt8">${f1(d/ms.length)} morti a partita${ms.length>=3&&ms.slice(0,3).every(m=>!m.win)?' · <b class="bad">3 sconfitte di fila: forse è il momento di una pausa</b>':''}</div></div>`;
+}
+/* ----- le tue morti (dalle timeline delle ultime partite) ----- */
+function deathsCard(){
+  const u = S.ui;
+  if(!u.deaths && !u.deathsLoading){ u.deathsLoading = true; api('/api/deaths').then(d=>{ u.deaths=d; if(route()[0]==='profilo'&&!S.ui.search) render(true); }).catch(()=>{}).finally(()=>u.deathsLoading=false); }
+  const d = u.deaths;
+  if(!d) return `<div class="card mb"><div class="ctitle"><h2>Le tue morti</h2></div><div class="loading"><span class="spinner"></span>Leggo le timeline delle ultime partite…</div></div>`;
+  if(!d.games || !d.deaths) return `<div class="card mb"><div class="ctitle"><h2>Le tue morti</h2></div><div class="small dim">Servono partite recenti sulla Landa con la timeline disponibile nel client.</div></div>`;
+  const pc = v => Math.round(v/d.deaths*100);
+  const zones = Object.entries(d.zones||{}).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  const map = `<svg viewBox="0 0 100 100" class="dmap"><image href="${DD}${S.v}/img/map/map11.png" width="100" height="100" opacity=".55"/>${(d.points||[]).map(p=>`<circle cx="${(p[0]*100).toFixed(1)}" cy="${(100-p[1]*100).toFixed(1)}" r="1.8" fill="${p[2]<14?'#FF5C7A':p[2]<25?'#FFB547':'#9AA3C7'}" opacity=".85"/>`).join('')}</svg>`;
+  return `<div class="card mb"><div class="ctitle"><h2>Le tue morti</h2><span class="sp"></span><span class="small dim">${d.games} partite · ${d.perGame.toFixed(1).replace('.',',')} a partita</span></div>
+    <div class="row" style="gap:14px;align-items:flex-start">${map}<div class="sp col gap6" style="min-width:0">
+      <div class="small"><b style="color:#FF5C7A">${pc(d.early)}%</b> prima del 14' · <b style="color:#FFB547">${pc(d.mid)}%</b> 14-25' · <b class="dim">${pc(d.late)}%</b> dopo</div>
+      <div class="small">${zones.map(([z,n])=>`${esc(z)} <b>${pc(n)}%</b>`).join(' · ')}</div>
+      <div class="small">metà mappa nemica <b>${pc(d.enemyHalf)}%</b> · in 1 contro 1 <b>${pc(d.solo)}%</b></div>
+      ${(d.killers||[]).length?`<div class="row gap6 mt4"><span class="tiny dim">Ti uccide di più:</span>${d.killers.slice(0,4).map(k=>`<span class="row" style="gap:3px">${ci(k.champion,'s')}<b class="tiny">${k.n}</b></span>`).join('')}</div>`:''}
+    </div></div>
+    ${(d.tips||[]).length?`<div class="col gap6 mt8">${d.tips.map(t=>`<div class="pgtip small">💡 ${esc(t)}</div>`).join('')}</div>`:''}</div>`;
 }
 
 /* ----- campioni forti nel tuo ruolo in questa patch ----- */
@@ -815,6 +861,29 @@ function teamDamage(list){
   for(const c of list){ const i = champ(c)?.info; if(!i) continue; const a=i.attack||0, m=i.magic||0; if(a+m===0) continue; ad += a/(a+m); ap += m/(a+m); }
   return ad+ap ? ad/(ad+ap) : null;
 }
+// cosa comprare contro la squadra nemica: tipo di danni, cure, tank, assassini, controlli
+const HEALERS = new Set([266,16,36,8,517,19,233,350,37,267,50,420,106,887,154,902,147,114]); // Aatrox, Soraka, Mundo, Vladimir, Sylas, Warwick, Briar, Yuumi, Sona, Nami, Swain, Illaoi, Volibear, Gwen, Zac, Milio, Seraphine, Fiora
+function enemyAdvice(list){
+  list = list.filter(Boolean); if(list.length<2) return '';
+  const tagN = t => list.filter(c=>(champ(c).tags||[]).includes(t)).length;
+  const r = teamDamage(list), out = [];
+  if(r!==null && r<=0.35) out.push(['apt','Quasi tutti danni magici','resistenza magica presto (Calzari di Mercurio, oggetti con RM)']);
+  else if(r!==null && r>=0.68) out.push(['adt','Quasi tutti danni fisici','armatura presto (Piastre d\'acciaio, oggetti con armatura)']);
+  const heal = list.filter(c=>HEALERS.has(+c));
+  if(heal.length) out.push(['bad',`Cure: ${heal.map(c=>champ(c).name).join(', ')}`,'un oggetto con Ferite gravi (anti-cura) entro il secondo oggetto']);
+  if(tagN('Tank')>=2) out.push(['',`${tagN('Tank')} tank`,'penetrazione (armatura o magica) e danni a percentuale di salute']);
+  if(tagN('Assassin')>=2) out.push(['bad',`${tagN('Assassin')} assassini`,'stai con la squadra; Clessidra di Zhonya o Angelo custode se sei un carry']);
+  const mm = list.filter(c=>(champ(c).tags||[]).includes('Marksman')).length;
+  if(mm>=2) out.push(['adt',`${mm} tiratori`,'armatura e oggetti contro i colpi base']);
+  if(!out.length) return '';
+  return `<div class="advbox"><div class="tiny dim" style="margin-bottom:4px">CONTRO QUESTA SQUADRA</div>${out.map(([c,t,d])=>`<div class="adv"><b class="${c}">${esc(t)}</b><span class="tiny muted">${esc(d)}</span></div>`).join('')}</div>`;
+}
+// compagni su cui contare meno (serie negative, primo game col campione)
+function allyRisk(list){
+  const w = list.filter(x=>x.tags?.some(t=>/sconfitte di fila|perse di fila|Mai giocato|Primo game/.test(t)));
+  if(!w.length) return '';
+  return `<div class="riskbox">⚠ <b>Occhio:</b> ${w.map(x=>`${esc(x.name||champ(x.champ||x.champion).name||'alleato')} <span class="dim">(${esc(x.tags.find(t=>/sconfitte|perse|Mai|Primo/.test(t)))})</span>`).join(', ')}</div>`;
+}
 function dmgBar(label, list){
   const r = teamDamage(list); if(r===null) return '';
   return `<div class="dmg"><span class="tiny dim">${label}</span><div class="dbar"><i class="ad" style="width:${Math.round(r*100)}%"></i><i class="ap" style="width:${100-Math.round(r*100)}%"></i></div><span class="tiny"><b class="adt">${Math.round(r*100)}% fisici</b> · <b class="apt">${100-Math.round(r*100)}% magici</b></span></div>`;
@@ -836,7 +905,8 @@ function updateSelect(force, soft){
   const rankTxt2 = m => m?.tier ? `${TIER_IT[m.tier]||m.tier}${['MASTER','GRANDMASTER','CHALLENGER'].includes(m.tier)?'':' '+(m.division||'')}` : 'Senza rango';
   const b = u.selData;
   const mu = id => [...(b?.best||[]),...(b?.worst||[])].find(x=>x.champion===id);
-  put($('#allies'), `<div class="csth ally">La tua squadra</div>` + s.mine.map((p,i)=>{
+  const riskList = s.mine.map((p,i)=>{ const cell = s.cs?.myTeam?.[i]?.cellId; const m = s.cs && mates.find(x=>x.cellId===cell); return p.me||!m ? null : {name:m.name||p.name, champ:p.champ, tags:m.tags||[]}; }).filter(Boolean);
+  put($('#allies'), `<div class="csth ally">La tua squadra</div>` + allyRisk(riskList) + s.mine.map((p,i)=>{
       const cell = s.cs?.myTeam?.[i]?.cellId, m = (s.cs && mates.find(x=>x.cellId===cell)) || (p.rank ? {...p.rank, name:p.name} : null);
       const known = knownMate(m?.name||p.name), pos = p.pos||u.roleMap?.[p.champ]||'';
       const tags = [known?`<span class="tg info">Già giocato con te · ${known.games}</span>`:'', ...(m?.tags||[]).map(t=>`<span class="tg ${/sconfitte|smurf|Mai/.test(t)?'bad':'good'}">${esc(t)}</span>`)].join('');
@@ -848,7 +918,7 @@ function updateSelect(force, soft){
       const x = p.champ && mu(p.champ), opp = p.champ && p.champ===u.sopp, pos = u.roleMap?.[p.champ]||'';
       const tags = [opp?'<span class="tg bad">Contro di te</span>':'', x?`<span class="tg ${x.winRate>=.5?'good':'bad'}">${pct(x.winRate,0)} per te</span>`:''].join('');
       return teamRow({k:'e'+i, cls:opp?'opp':'', puuid:p.puuid, champ:p.champ, pos, empty:'Non ancora scelto', who:p.name||'', rank:p.rank, tags, mode:s.mode});
-    }).join('') + dmgBar('Danni', enemies), soft);
+    }).join('') + dmgBar('Danni', enemies) + enemyAdvice(enemies), soft);
   const bans = [...(s.cs?.bans?.myTeamBans||[]),...(s.cs?.bans?.theirTeamBans||[])].filter(Boolean);
   put($('#bans'), s.cs ? `<span class="dim">Ban</span>${bans.map(b=>`<img class="banic" src="${cImg(b)}" title="${esc(champ(b).name)}">`).join('')||'<span class="dim">nessuno</span>'}` : s.ingame ? `<span class="dim">Clicca un giocatore per la sua scheda, il ritratto per cambiare campione.</span>` : `<span class="dim">Fuori dalla champion select: clicca i ritratti per provare un matchup.</span>`, soft);
   put($('#cstool'), `<div class="seg"><button data-act="stab" data-k="build" class="${u.stab==='build'?'on':''}">Build</button><button data-act="stab" data-k="sugg" class="${u.stab==='sugg'?'on':''}">Cosa scegliere</button></div>
@@ -964,7 +1034,8 @@ async function loadSugg3(s){
   const u = S.ui;
   const allies = s.mine.filter(x=>!x.me && x.champ).map(x=>({champ:x.champ, pos:x.pos||u.roleMap?.[x.champ]||''}));
   const exclude = [...(s.cs?.bans?.myTeamBans||[]),...(s.cs?.bans?.theirTeamBans||[]),...s.mine.map(x=>x.champ),...s.theirs.map(x=>x.champ)].filter(Boolean);
-  const req = {pos:s.myPos, tier:u.selTier, opponent:u.sopp||0, allies, exclude};
+  const pool = (S.profile?.season?.length ? S.profile.season : S.profile?.champs||[]).filter(c=>c.games>=3).slice(0,12).map(c=>({champ:c.champion, games:c.games, wins:c.wins}));
+  const req = {pos:s.myPos, tier:u.selTier, opponent:u.sopp||0, allies, exclude, pool};
   const key = JSON.stringify(req);
   if(u.sg3?.key===key){ drawSugg3(s, u.sg3.data); return; }
   if(u.sg3load===key) return;
@@ -984,7 +1055,8 @@ function sgRow(x, extra=''){
 function drawSugg3(s, d){
   const u = S.ui;
   const opp = u.sopp;
-  put($('#sgm'), `<div class="sgh"><span class="sgi">⚔</span><div><b>Contro l'avversario</b><div class="tiny dim">${opp?`chi vince di più contro ${esc(champ(opp).name)} in ${POS[s.myPos]||''}`:'chi vince la corsia'}</div></div>${opp?ci(opp,'s'):''}</div>
+  const poolHTML = (d.pool||[]).length ? `<div class="sgpool"><div class="tiny dim" style="padding:0 8px 4px">DAL TUO POOL</div>${d.pool.map(x=>sgRow(x)).join('')}</div>` : '';
+  put($('#sgm'), poolHTML + `<div class="sgh"><span class="sgi">⚔</span><div><b>Contro l'avversario</b><div class="tiny dim">${opp?`chi vince di più contro ${esc(champ(opp).name)} in ${POS[s.myPos]||''}`:'chi vince la corsia'}</div></div>${opp?ci(opp,'s'):''}</div>
     ${!opp?`<div class="empty small">Ancora nessun avversario di corsia.<br><span class="dim">Quando il nemico sceglie lo trovo da solo, oppure sceglilo dal menu "vs".</span></div>`
       : (d.matchup||[]).length ? d.matchup.map(x=>sgRow(x)).join('') : `<div class="empty small">Pochi dati su questo matchup.</div>`}`, true);
   // composizione: ritocco per bilanciare i danni della squadra

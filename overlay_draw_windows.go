@@ -495,3 +495,68 @@ func drawTeams(hdc uintptr, w OWidget, x, y int32, k float64, interactive bool, 
 	}
 	return r, icons
 }
+
+// Tab premuto: due colonne strette ai bordi dello schermo (la tabella del gioco sta al centro)
+func drawTeamSides(hdc uintptr, w OWidget, k float64) {
+	sc := func(v float64) int32 { return int32(v*k + 0.5) }
+	t := w.Teams
+	colW := sc(250)
+	rowH := sc(50)
+	pad := sc(10)
+	muted := rgb("#8C93A3")
+	for side, rows := range [][]OTeamRow{t.Ally, t.Enemy} {
+		if len(rows) == 0 {
+			continue
+		}
+		col := rgb("#38D6FF")
+		title, avg := "LA TUA SQUADRA", t.AvgA
+		if side == 1 {
+			col, title, avg = rgb("#FF5C7A"), "NEMICI", t.AvgE
+		}
+		h := sc(30) + rowH*int32(len(rows)) + pad
+		x := sc(16)
+		if side == 1 {
+			x = ovW - colW - sc(16)
+		}
+		y := (ovH - h) / 2
+		roundRect(hdc, rect{x, y, x + colW, y + h}, sc(12), rgb("#1B1D24"), rgb("#2C2F3A"))
+		fillRect(hdc, rect{x + pad, y + sc(11), x + pad + sc(3), y + sc(23)}, col)
+		hd := title
+		if avg != "" {
+			hd += "  ·  " + strings.ToUpper(avg)
+		}
+		pSetTextCharacterExtra.Call(hdc, uintptr(sc(1.2)))
+		drawText(hdc, hd, rect{x + pad + sc(9), y + sc(6), x + colW - pad, y + sc(28)}, col, font(int(10.5*k+0.5), true), dtLeft|dtEndEllipsis)
+		pSetTextCharacterExtra.Call(hdc, 0)
+		cy := y + sc(30)
+		for _, p := range rows {
+			if p.Me {
+				roundRect(hdc, rect{x + sc(4), cy + sc(2), x + colW - sc(4), cy + rowH - sc(2)}, sc(8), rgb("#232733"), rgb("#2E3444"))
+			}
+			ps := sc(34)
+			drawPortrait(hdc, p.Champ, p.ChampNm, x+pad, cy+(rowH-ps)/2, ps, col, k)
+			nx := x + pad + ps + sc(10)
+			right := x + colW - pad
+			drawText(hdc, p.Rank, rect{nx, cy + sc(6), right, cy + sc(24)}, rgb(p.RankCol), font(int(12*k+0.5), true), dtLeft|dtEndEllipsis)
+			sub := p.WR
+			if p.Games != "" {
+				sub += " · " + p.Games
+			}
+			sf := font(int(10.5*k+0.5), true)
+			drawText(hdc, sub, rect{nx, cy + sc(25), right, cy + sc(43)}, rgb(p.WRCol), sf, dtLeft|dtEndEllipsis)
+			if p.Tag != "" {
+				tf := font(int(9.5*k+0.5), true)
+				tw := textWidth(hdc, p.Tag, tf) + sc(10)
+				sw := textWidth(hdc, sub, sf)
+				tx := right - tw
+				if tx > nx+sw+sc(6) {
+					tc := rgb(p.TagCol)
+					roundRect(hdc, rect{tx, cy + sc(26), right, cy + sc(41)}, sc(5), rgb("#262A36"), tc)
+					drawText(hdc, p.Tag, rect{tx, cy + sc(26), right, cy + sc(41)}, tc, tf, dtCenter)
+				}
+			}
+			_ = muted
+			cy += rowH
+		}
+	}
+}
