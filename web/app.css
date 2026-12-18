@@ -740,3 +740,8 @@ body.csfocus .side{display:none}
 .pgtip{padding:8px 12px;border-radius:10px;background:rgba(124,108,255,.09);border:1px solid rgba(124,108,255,.28);margin-bottom:10px}
 .sbar{height:7px;border-radius:4px;background:#2C2F3A;overflow:hidden}.sbar i{display:block;height:100%;border-radius:4px}.sbar i.g{background:var(--good)}.sbar i.b{background:var(--bad)}
 .dmap{width:150px;height:150px;flex:none;border-radius:10px;background:#0d0f16}
+
+.livelayout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.livelayout #liveside{position:sticky;top:0}
+.gap12{gap:12px}
+@media(max-width:1250px){.livelayout{grid-template-columns:1fr}}

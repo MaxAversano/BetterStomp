@@ -258,7 +258,7 @@ function renderSide(){
 function route(){ return (location.hash.replace(/^#\/?/,'')||'profilo').split('/').map(decodeURIComponent); }
 function render(soft){
   const r = route();
-  document.body.classList.toggle('csfocus', r[0]==='select');
+  document.body.classList.toggle('csfocus', r[0]==='select' || r[0]==='partita'); // niente riepilogo account: serve tutto lo spazio
   document.querySelectorAll('.nav a').forEach(a=>a.classList.toggle('on', a.dataset.p===r[0] || (r[0]==='campione'&&a.dataset.p==='campioni')));
   const m = $('#main');
   const pages = {profilo:pageProfile, campioni:pageChampions, campione:pageChampion, tier:pageTier, select:pageSelect, partita:pageLive, patch:pagePatch, overlay:pageOverlay, streaming:pageStreaming, impostazioni:pageSettings};
@@ -271,10 +271,9 @@ function render(soft){
 async function pageLive(m, r, soft){
   const u = S.ui;
   if(!soft || !$('#livebody')){
-    u.ltab = u.ltab || 'players';
     m.innerHTML = `<div class="page"><div class="ph"><h1>Partita live</h1><span class="small dim" id="livesub"></span><span class="sp"></span>
-      <div class="seg"><button data-act="ltab" data-k="players" class="${u.ltab==='players'?'on':''}">Giocatori</button><button data-act="ltab" data-k="build" class="${u.ltab==='build'?'on':''}">La tua build</button></div>
-      <button class="btn ghost sm" data-act="liverefresh">↻ Aggiorna</button></div><div id="livebody"><div class="loading"><span class="spinner"></span>Carico i giocatori…</div></div></div>`;
+      <button class="btn ghost sm" data-act="liverefresh">↻ Aggiorna</button></div>
+      <div class="livelayout"><div id="livebody"><div class="loading"><span class="spinner"></span>Carico i giocatori…</div></div><div id="liveside"></div></div></div>`;
   }
   clearTimeout(u.liveT);
   u.liveT = setTimeout(()=>{ if(route()[0]==='partita') pageLive($('#main'), route(), true); }, 15000);
@@ -283,6 +282,7 @@ async function pageLive(m, r, soft){
   if(!d.active){
     put($('#livebody'), `<div class="card empty lg"><div style="font-size:34px">🎮</div><b>Nessuna partita in corso</b><div class="small dim mt8">Appena entri in partita (anche durante il caricamento) qui compaiono i dieci giocatori: rango, forma, campione, maestria, rune, incantesimi e chi tenere d'occhio.<br>La pagina si apre da sola quando inizia la partita.</div></div>`, soft);
     $('#livesub').textContent = '';
+    if($('#liveside')) $('#liveside').innerHTML = '';
     return;
   }
   u.live = d;
@@ -297,14 +297,12 @@ async function pageLive(m, r, soft){
   const dmg = list => { const r = teamDamage(list.map(p=>p.champion).filter(Boolean)); return r===null?'':`<div class="dmgbar" title="Danni fisici / magici"><i style="width:${Math.round(r*100)}%"></i></div><div class="tiny dim">${Math.round(r*100)}% fisici · ${100-Math.round(r*100)}% magici</div>`; };
   const col = (list, side) => `<div class="card livecol ${side}"><div class="lch"><b>${side==='ally'?'La tua squadra':'Squadra nemica'}</b><span class="sp"></span><span class="small dim">${esc((side==='ally'?d.avgAlly:d.avgEnemy)||'')}</span></div>${dmg(list)}${side==='enemy'?enemyAdvice(list.map(p=>p.champion)):allyRisk(list.filter(p=>!p.me))}
     <div class="col gap6 mt8">${list.map((p,i)=>liveRow(p, side, i)).join('')}</div></div>`;
-  if(u.ltab==='build'){
-    // scheda separata: la build non viene ridisegnata dagli aggiornamenti dei giocatori
-    if(!$('#livebuild')) $('#livebody').innerHTML = d.myChamp ? `<div class="card cbcard" id="livebuild"><div class="loading"><span class="spinner"></span>Carico la tua build…</div></div>` : `<div class="card empty">Non trovo il tuo campione in questa partita.</div>`;
-    if(d.myChamp && !$('#livebuild #buildbox')) liveBuild(d);
-    return;
-  }
-  put($('#livebody'), `${mu}<div class="grid2 mt12 livegrid">${col(d.allies,'ally')}${col(d.enemies,'enemy')}</div>
+  put($('#livebody'), `${mu}<div class="col gap12 mt12">${col(d.allies,'ally')}${col(d.enemies,'enemy')}</div>
     <div class="tiny dim mt8" style="text-align:center">Clicca un giocatore per la sua scheda completa · si aggiorna ogni 15 secondi</div>`, soft);
+  // a destra la tua build: non viene ridisegnata dagli aggiornamenti dei giocatori
+  const side = $('#liveside');
+  if(side && !$('#livebuild')) side.innerHTML = d.myChamp ? `<div class="card cbcard" id="livebuild"><div class="loading"><span class="spinner"></span>Carico la tua build…</div></div>` : '';
+  if(d.myChamp && $('#livebuild') && !$('#livebuild #buildbox')) liveBuild(d);
 }
 // la tua build (adattata all'avversario di corsia) anche in partita
 async function liveBuild(d){
@@ -1510,7 +1508,6 @@ const actions = {
     el.style.display='block';
   },
   liverefresh(){ S.ui.live=null; S.ui.liveBuildKey=''; pageLive($('#main'), route(), false); },
-  ltab(t){ S.ui.ltab=t.dataset.k; pageLive($('#main'), route(), false); },
   livesheet(t){ openPlayerSheet(t.dataset.pu, +t.dataset.c||0, t.dataset.pos||''); },
   livebuild(t){ const c=champ(+t.dataset.c); if(!c?.id) return; S.ui.chId=c.id; S.ui.chPos=t.dataset.pos||''; S.ui.chVs=+t.dataset.vs||0; S.ui.chMode='ranked'; location.hash='#/campione/'+c.id; },
   openchamp(t){ if(!t.dataset.id) return; if(t.dataset.pos && t.dataset.pos!=='ALL'){ S.ui.chPos=t.dataset.pos; S.ui.chId=t.dataset.id; }
