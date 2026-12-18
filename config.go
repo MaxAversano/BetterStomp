@@ -46,7 +46,6 @@ type OverlaySettings struct {
 	Deaths        Widget    `json:"deaths"`
 	ItemDiff      Widget    `json:"itemDiff"`
 	Loading       Widget    `json:"loading"`
-	Spells        Widget    `json:"spells"` // timer degli incantesimi nemici (segnati cliccando con Tab)
 	Minimap       bool      `json:"minimap"`
 	MinimapSize   int       `json:"minimapSize"`   // lato della minimappa in pixel
 	MinimapRight  int       `json:"minimapRight"`  // distanza dal bordo destro
@@ -133,7 +132,6 @@ func defaultSettings() Settings {
 			Deaths:   Widget{On: false, X: 0.012, Y: 0.40},
 			ItemDiff: Widget{On: false, X: 0.5, Y: 0.19},
 			Loading:  Widget{On: true, X: 0.5, Y: 0.28},
-			Spells:   Widget{On: true, X: 0.5, Y: 0.06},
 			Minimap:  false, MinimapSize: 226, MinimapRight: 7, MinimapBottom: 13,
 			Timers: Timers{
 				DragonFirst: 300, DragonRespawn: 300, ElderRespawn: 360,
@@ -214,13 +212,12 @@ func loadSettings() {
 		o.Layout = 4
 	}
 	if s.Overlay.Layout < 5 {
-		// versione 5: schermata squadre (caricamento, Ctrl+T, Tab) e timer incantesimi nemici
+		// versione 5: schermata squadre (caricamento e Ctrl+T)
 		o := &s.Overlay
 		o.Loading.On = true
 		if o.Loading.X == 0 && o.Loading.Y == 0 {
 			o.Loading.X, o.Loading.Y = 0.5, 0.28
 		}
-		o.Spells = Widget{On: true, X: 0.5, Y: 0.06}
 		o.Layout = 5
 	}
 	settingsMu.Lock()

@@ -358,9 +358,6 @@ func paintOverlay(hdc uintptr) {
 			var ic []iconHit
 			if w.Card != nil {
 				r, ic = drawCard(mem, w, x, y, k, interactive, s)
-			} else if w.Teams.Sides {
-				icons = append(icons, drawTeamSides(mem, w, k)...)
-				continue
 			} else {
 				r, ic = drawTeams(mem, w, x, y, k, interactive, s)
 			}
@@ -613,8 +610,6 @@ func widgetPtr(o *OverlaySettings, key string) *Widget {
 		return &o.ItemDiff
 	case "loading":
 		return &o.Loading
-	case "spells":
-		return &o.Spells
 	case "notify":
 		return &o.Notify
 	}
@@ -642,10 +637,6 @@ func widgetAction(key, action string) {
 	if action == "app" {
 		ovPanel = ""
 		go openAppWindow(appURL + "#/overlay")
-		return
-	}
-	if strings.HasPrefix(action, "spell:") { // clic su un incantesimo nemico: parte (o si annulla) il timer
-		toggleSpellTimer(strings.TrimPrefix(action, "spell:"))
 		return
 	}
 	if strings.HasPrefix(action, "opt:") {

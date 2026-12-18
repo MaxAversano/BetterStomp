@@ -94,10 +94,9 @@ type LiveState struct {
 	gameKey  string
 	showLoad bool // Ctrl+T
 	tabHeld  bool
-	spells   map[string]float64 // "nome#tag|slot" → tempo di gioco in cui torna pronto
 }
 
-var live = &LiveState{camps: map[string]float64{}, relics: map[int]float64{}, spells: map[string]float64{}}
+var live = &LiveState{camps: map[string]float64{}, relics: map[int]float64{}}
 
 func liveLoop() {
 	for {
@@ -124,7 +123,6 @@ func liveLoop() {
 					live.gameKey = key
 					live.camps = map[string]float64{}
 					live.relics = map[int]float64{}
-					live.spells = map[string]float64{}
 				}
 				live.data = &d
 				live.at = time.Now()
@@ -264,30 +262,21 @@ type OTeams struct {
 	Enemy []OTeamRow `json:"enemy"`
 	AvgA  string     `json:"avgAlly,omitempty"`
 	AvgE  string     `json:"avgEnemy,omitempty"`
-	Sides bool       `json:"sides,omitempty"` // con Tab: alleati sul bordo sinistro, nemici sul destro (fuori dalla tabella)
 }
 
 type OTeamRow struct {
-	Champ   string   `json:"champ"` // id Data Dragon
-	ChampNm string   `json:"champName"`
-	Name    string   `json:"name"`
-	Rank    string   `json:"rank"`
-	RankCol string   `json:"rankColor"`
-	WR      string   `json:"wr"`
-	WRCol   string   `json:"wrColor"`
-	Games   string   `json:"games"`
-	Me      bool     `json:"me"`
-	Tag     string   `json:"tag,omitempty"` // OTP, serie, smurf…
-	TagCol  string   `json:"tagColor,omitempty"`
-	ChampLn string   `json:"champLine,omitempty"` // partite recenti col campione
-	Spells  []OSpell `json:"spells,omitempty"`    // incantesimi (solo nemici, colonne di Tab)
-}
-
-type OSpell struct {
-	Key  string  `json:"key"`  // "nome#tag|slot" per il clic
-	Icon string  `json:"icon"` // SummonerFlash…
-	Left float64 `json:"left"` // secondi alla ricarica (0 = pronto)
-	Just bool    `json:"just"` // appena tornato pronto
+	Champ   string `json:"champ"` // id Data Dragon
+	ChampNm string `json:"champName"`
+	Name    string `json:"name"`
+	Rank    string `json:"rank"`
+	RankCol string `json:"rankColor"`
+	WR      string `json:"wr"`
+	WRCol   string `json:"wrColor"`
+	Games   string `json:"games"`
+	Me      bool   `json:"me"`
+	Tag     string `json:"tag,omitempty"` // OTP, serie, smurf…
+	TagCol  string `json:"tagColor,omitempty"`
+	ChampLn string `json:"champLine,omitempty"` // partite recenti col campione
 }
 
 type OTile struct {
@@ -678,28 +667,6 @@ func buildOverlayModel(preview bool) OverlayModel {
 			{Name: "Avversario", Champion: 134, Team: 2, Tier: "EMERALD", Division: "III", Wins: 55, Losses: 50},
 			{Name: "Nemico", Champion: 122, Team: 2, Tier: "DIAMOND", Division: "IV", Wins: 90, Losses: 81},
 		}, o))
-	}
-	// tenendo premuto Tab: ranghi dei dieci giocatori ai lati dello schermo, fuori dalla tabella del gioco
-	if tabHeld && !showLoad && !preview && (o.Loading.On || o.Spells.On) {
-		if ro := rosterCached(); ro != nil && len(ro.Allies)+len(ro.Enemies) > 0 {
-			w := loadingWidgetRoster(ro, o)
-			w.Teams.Sides = true
-			if o.Spells.On {
-				for i, p := range ro.Enemies {
-					if i < len(w.Teams.Enemy) {
-						w.Teams.Enemy[i].Spells = spellSlots(p, gt)
-					}
-				}
-			}
-			w.ID, w.Key, w.Icons, w.Title = "tabranks", "", false, ""
-			m.Widgets = append(m.Widgets, w)
-		}
-	}
-	// timer incantesimi nemici in corso (visibili sempre, non solo con Tab)
-	if o.Spells.On && !preview {
-		if w := spellWidget(o, gt); w != nil {
-			m.Widgets = append(m.Widgets, *w)
-		}
 	}
 	// statistiche squadre (Ctrl+T)
 	if showLoad && !preview && o.Loading.On {
