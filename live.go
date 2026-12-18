@@ -268,19 +268,19 @@ type OTeams struct {
 }
 
 type OTeamRow struct {
-	Champ   string `json:"champ"` // id Data Dragon
-	ChampNm string `json:"champName"`
-	Name    string `json:"name"`
-	Rank    string `json:"rank"`
-	RankCol string `json:"rankColor"`
-	WR      string `json:"wr"`
-	WRCol   string `json:"wrColor"`
-	Games   string `json:"games"`
-	Me      bool   `json:"me"`
-	Tag     string `json:"tag,omitempty"` // OTP, serie, smurf…
-	TagCol  string `json:"tagColor,omitempty"`
-	ChampLn string `json:"champLine,omitempty"` // partite recenti col campione
-	Spells  []OSpell `json:"spells,omitempty"`  // incantesimi (solo nemici, colonne di Tab)
+	Champ   string   `json:"champ"` // id Data Dragon
+	ChampNm string   `json:"champName"`
+	Name    string   `json:"name"`
+	Rank    string   `json:"rank"`
+	RankCol string   `json:"rankColor"`
+	WR      string   `json:"wr"`
+	WRCol   string   `json:"wrColor"`
+	Games   string   `json:"games"`
+	Me      bool     `json:"me"`
+	Tag     string   `json:"tag,omitempty"` // OTP, serie, smurf…
+	TagCol  string   `json:"tagColor,omitempty"`
+	ChampLn string   `json:"champLine,omitempty"` // partite recenti col campione
+	Spells  []OSpell `json:"spells,omitempty"`    // incantesimi (solo nemici, colonne di Tab)
 }
 
 type OSpell struct {
