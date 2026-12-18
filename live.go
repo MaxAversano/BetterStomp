@@ -241,20 +241,20 @@ type OWidget struct {
 }
 
 type OCard struct {
-	Champ   string  `json:"champ"` // id Data Dragon per il ritratto
-	KDA     string  `json:"kda"`
-	CS      string  `json:"cs"`
-	CSSub   string  `json:"csSub"` // CS/min e riferimento
-	CSColor string  `json:"csColor"`
+	Champ   string `json:"champ"` // id Data Dragon per il ritratto
+	KDA     string `json:"kda"`
+	CS      string `json:"cs"`
+	CSSub   string `json:"csSub"` // CS/min e riferimento
+	CSColor string `json:"csColor"`
 	// blocco CS/min (il dato principale)
-	CSM      string  `json:"csm"`                // "7,4"
-	CSRef    string  `json:"csRef,omitempty"`    // "obiettivo 8,0" / "media Platino 7,1"
-	CSBar    float64 `json:"csBar"`              // CS/min ÷ riferimento (0..1,2)
-	CSDelta  string  `json:"csDelta,omitempty"`  // "−12 CS" / "+5 CS" rispetto al riferimento
+	CSM      string  `json:"csm"`               // "7,4"
+	CSRef    string  `json:"csRef,omitempty"`   // "obiettivo 8,0" / "media Platino 7,1"
+	CSBar    float64 `json:"csBar"`             // CS/min ÷ riferimento (0..1,2)
+	CSDelta  string  `json:"csDelta,omitempty"` // "−12 CS" / "+5 CS" rispetto al riferimento
 	CSDelCol string  `json:"csDeltaColor,omitempty"`
-	NoKDA   bool    `json:"noKda,omitempty"` // KDA spento nelle impostazioni
-	Rows    []OLine `json:"rows"`            // altre statistiche (GPM, KP, LVL)
-	Objs    []OLine `json:"objs"`            // timer obiettivi
+	NoKDA    bool    `json:"noKda,omitempty"` // KDA spento nelle impostazioni
+	Rows     []OLine `json:"rows"`            // altre statistiche (GPM, KP, LVL)
+	Objs     []OLine `json:"objs"`            // timer obiettivi
 }
 
 type OTeams struct {
@@ -274,7 +274,7 @@ type OTeamRow struct {
 	WRCol   string `json:"wrColor"`
 	Games   string `json:"games"`
 	Me      bool   `json:"me"`
-	Tag     string `json:"tag,omitempty"`    // OTP, serie, smurf…
+	Tag     string `json:"tag,omitempty"` // OTP, serie, smurf…
 	TagCol  string `json:"tagColor,omitempty"`
 	ChampLn string `json:"champLine,omitempty"` // partite recenti col campione
 }
