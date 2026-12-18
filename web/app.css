@@ -745,3 +745,25 @@ body.csfocus .side{display:none}
 .livelayout #liveside{position:sticky;top:0}
 .gap12{gap:12px}
 @media(max-width:1250px){.livelayout{grid-template-columns:1fr}}
+
+/* ===== responsive: nessun contenuto più largo della finestra ===== */
+html,body{max-width:100vw;overflow-x:hidden}
+.nav{min-width:0}
+.top>*{flex-shrink:0}.top .nav{flex-shrink:1}
+#main,.page,.card{min-width:0}
+.grid2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.otgrid{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+.cbgrid{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:1150px){.cbgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.otgrid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:980px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1350px){.top{gap:10px;padding:0 14px}.nav a{padding:8px 10px;font-size:13.5px}.brand span{display:none}}
+@media (max-width:1100px){.status #ctext{display:none}}
+/* Partita live: la build nella colonna di destra si adatta alla sua larghezza */
+.livelayout>*{min-width:0}
+#liveside{container-type:inline-size;container-name:liveside}
+#liveside .otgrid,#liveside .cbgrid{grid-template-columns:minmax(0,1fr)}
+@container liveside (min-width:760px){#liveside .otgrid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
+#liveside img{max-width:100%}
+.liverow{min-width:0}.lvrk{min-width:0}
+@media (max-width:1500px){.lvem{display:none}.lvrk{min-width:120px}}
