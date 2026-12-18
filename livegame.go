@@ -378,3 +378,68 @@ func rosterCached() *LiveRoster {
 	}
 	return r
 }
+
+// Il tuo piano in partita: le rune che hai davvero (dal client), gli incantesimi e l'ordine
+// degli oggetti e delle abilità della build adattata all'avversario. Solo da leggere, niente scelte.
+type LivePlan struct {
+	Champion  int    `json:"champion"`
+	Opponent  int    `json:"opponent"`
+	Primary   int    `json:"primary"`
+	Secondary int    `json:"secondary"`
+	Perks     []int  `json:"perks"`
+	RuneName  string `json:"runeName"`
+	Spells    []int  `json:"spells"`
+	Starting  []int  `json:"starting"`
+	Core      []int  `json:"core"`
+	Boots     int    `json:"boots"`
+	After     []int  `json:"after"`
+	Skills    string `json:"skills"`   // priorità, es. Q>E>W
+	SkillSeq  string `json:"skillSeq"` // primi livelli
+	Source    string `json:"source"`
+}
+
+func livePlan() LivePlan {
+	ro := liveRoster()
+	var p LivePlan
+	if ro == nil || !ro.Active || ro.MyChamp == 0 {
+		return p
+	}
+	p.Champion, p.Opponent = ro.MyChamp, ro.Opponent
+	for _, a := range ro.Allies {
+		if a.Me {
+			p.Spells = a.Spells
+		}
+	}
+	var cur struct {
+		Name      string `json:"name"`
+		Primary   int    `json:"primaryStyleId"`
+		Secondary int    `json:"subStyleId"`
+		Perks     []int  `json:"selectedPerkIds"`
+	}
+	if lcu.getJSON("/lol-perks/v1/currentpage", &cur) == nil && len(cur.Perks) > 0 {
+		p.Primary, p.Secondary, p.Perks, p.RuneName = cur.Primary, cur.Secondary, cur.Perks, cur.Name
+	}
+	mode := ro.Mode
+	if mode == "" {
+		mode = "ranked"
+	}
+	pos := ro.MyPos
+	if mode == "aram" {
+		pos = ""
+	}
+	b := resolveBuildVs(ro.MyChamp, pos, mode, "", true, 0, ro.Opponent)
+	p.Starting, p.Core, p.Skills, p.SkillSeq, p.Source = b.Starting, b.Core, b.Skills, b.SkillSeq, b.Source
+	if len(b.Variants) > 0 {
+		v := b.Variants[0]
+		p.Core, p.Boots, p.After = v.Core, v.Boots, v.Situational
+	} else {
+		p.After = b.Situational
+	}
+	if len(p.Perks) == 0 && b.Runes != nil { // se non riesco a leggere le tue rune, quelle della build
+		p.Primary, p.Secondary, p.Perks = b.Runes.Primary, b.Runes.Secondary, b.Runes.Perks
+	}
+	if len(p.After) > 5 {
+		p.After = p.After[:5]
+	}
+	return p
+}

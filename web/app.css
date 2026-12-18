@@ -767,3 +767,22 @@ html,body{max-width:100vw;overflow-x:hidden}
 #liveside img{max-width:100%}
 .liverow{min-width:0}.lvrk{min-width:0}
 @media (max-width:1500px){.lvem{display:none}.lvrk{min-width:120px}}
+
+/* Partita live: più compatta */
+.livelayout.idle{grid-template-columns:1fr}.livelayout.idle #liveside{display:none}
+.liveidle{min-height:calc(100vh - 220px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px}
+.liveidle .lvbig{font-size:44px}.liveidle h2{margin:0;font-size:22px}
+.liverow{min-height:58px;padding:7px 10px;gap:10px}
+.lvic{width:44px;height:44px}.lvic .ic.l{width:42px;height:42px;border-radius:10px}
+.lvsp img{width:15px;height:15px}.lvks{width:18px;height:18px}
+.lvn b{font-size:13px}
+.livecol{padding:10px}
+#livebuild .ctitle{margin-bottom:6px}
+.lpsec{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.lpl{font-size:10.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--muted);min-width:78px}
+.lprunes{display:flex;align-items:center;gap:5px}.lprunes img{width:24px;height:24px}.lprunes img.ks{width:34px;height:34px}.lprunes img.sh{width:16px;height:16px}
+.lprunes .sep{width:1px;height:18px;background:var(--line);margin:0 3px}
+.lpi{display:flex;align-items:center;gap:5px}.lpi img{width:30px;height:30px;border-radius:7px}
+.lpi.dimi img{width:26px;height:26px;opacity:.85}
+.lpi .ar{color:var(--muted);font-weight:800}
+.lpsk{display:flex;align-items:center;gap:5px;font-size:12.5px}.lpsk .sk{width:18px;height:18px;border-radius:5px;background:var(--card2);display:inline-grid;place-items:center;font-size:10.5px}

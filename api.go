@@ -214,6 +214,10 @@ func setupAPI(mux *http.ServeMux) {
 		jsonOut(w, deathAnalysis())
 	})
 
+	mux.HandleFunc("/api/live/plan", func(w http.ResponseWriter, r *http.Request) {
+		jsonOut(w, livePlan())
+	})
+
 	mux.HandleFunc("/api/live/roster", func(w http.ResponseWriter, r *http.Request) {
 		jsonOut(w, liveRoster())
 	})

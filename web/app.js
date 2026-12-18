@@ -93,6 +93,9 @@ function applyTheme(){
   document.body.classList.toggle('light', s.theme==='light');
   document.body.classList.add('premium');
   document.body.classList.toggle('noanim', s.animations===false);
+  // dimensione dell'interfaccia (zoom della pagina, come Ctrl +/- nel browser)
+  const z = s.uiScale>0 ? s.uiScale : 0.9;
+  if(document.documentElement.style.zoom !== String(z)) document.documentElement.style.zoom = z;
   const tb=document.getElementById('themebtn'); if(tb) tb.textContent = s.theme==='light' ? '☾' : '☀';
 }
 
@@ -280,12 +283,17 @@ async function pageLive(m, r, soft){
   let d; try{ d = await api('/api/live/roster'); }catch(e){ put($('#livebody'), `<div class="empty">${esc(e.message)}</div>`); return; }
   if(route()[0]!=='partita') return;
   if(!d.active){
-    put($('#livebody'), `<div class="card empty lg"><div style="font-size:34px">🎮</div><b>Nessuna partita in corso</b><div class="small dim mt8">Appena entri in partita (anche durante il caricamento) qui compaiono i dieci giocatori: rango, forma, campione, maestria, rune, incantesimi e chi tenere d'occhio.<br>La pagina si apre da sola quando inizia la partita.</div></div>`, soft);
+    const ended = ['EndOfGame','WaitingForStats','PreEndOfGame'].includes(S.st?.client?.phase);
+    document.querySelector('.livelayout')?.classList.add('idle');
+    put($('#livebody'), `<div class="liveidle"><div class="lvbig">${ended?'🏁':'🎮'}</div><h2>${ended?'Partita finita':'Nessuna partita in corso'}</h2>
+      <div class="muted">${ended?'Il riepilogo con il consiglio per la prossima è nel tuo profilo.':'Quando entri in partita, già dal caricamento, qui compaiono i dieci giocatori e la tua build.<br>La pagina si apre da sola.'}</div>
+      ${ended?`<a class="btn mt12" href="#/profilo">Vai al profilo</a>`:''}</div>`, soft);
     $('#livesub').textContent = '';
     if($('#liveside')) $('#liveside').innerHTML = '';
     return;
   }
   u.live = d;
+  document.querySelector('.livelayout')?.classList.remove('idle');
   const modeTxt = {ranked:'Classificata Solo/Duo', flex:'Classificata Flex', aram:'ARAM', normal:'Normale'}[d.mode] || 'Partita';
   $('#livesub').textContent = modeTxt + (d.avgAlly||d.avgEnemy ? ` · media ${d.avgAlly||'?'} contro ${d.avgEnemy||'?'}` : '');
   const mm = d.matchup;
@@ -302,19 +310,27 @@ async function pageLive(m, r, soft){
   // a destra la tua build: non viene ridisegnata dagli aggiornamenti dei giocatori
   const side = $('#liveside');
   if(side && !$('#livebuild')) side.innerHTML = d.myChamp ? `<div class="card cbcard" id="livebuild"><div class="loading"><span class="spinner"></span>Carico la tua build…</div></div>` : '';
-  if(d.myChamp && $('#livebuild') && !$('#livebuild #buildbox')) liveBuild(d);
+  if(d.myChamp && $('#livebuild') && !$('#livebuild .lpsec')) liveBuild(d);
 }
-// la tua build (adattata all'avversario di corsia) anche in partita
+// il tuo piano in partita: solo da leggere (le scelte le hai già fatte in champion select)
 async function liveBuild(d){
   const u = S.ui, el = $('#livebuild'); if(!el) return;
-  const mode = d.mode || 'ranked', key = `${d.myChamp}|${d.myPos}|${mode}|${d.opponent||0}`;
-  if(u.liveBuildKey===key && u.liveBuildHTML){ el.innerHTML = u.liveBuildHTML; return; }
-  let r; try{ r = await api(`/api/champion?id=${d.myChamp}&mode=${mode}&tier=auto&pos=${isPos(mode)?(d.myPos||''):''}&vs=${isPos(mode)?(d.opponent||0):0}`); }catch(e){ el.innerHTML = `<div class="empty small">${esc(e.message)}</div>`; return; }
-  if(!$('#livebuild')) return;
-  const b = r.build;
-  u.chData = r; u.chKey = d.myChamp; u.chMode = mode; u.variant = 0; u.ksSel = undefined; u.runeSet = 0; u.editing = false;
-  u.liveBuildKey = key;
-  u.liveBuildHTML = `<div class="ctitle"><h2>La tua build · ${esc(champ(d.myChamp).name)}</h2><span class="sp"></span>${b.matchup?`<span class="small dim">adattata contro ${esc(champ(b.matchup.opponent).name)}</span>`:''}</div><div id="buildbox">${buildHTML(b, r.personal, 0, 'variant')}</div>`;
+  const key = `${d.myChamp}|${d.myPos}|${d.opponent||0}`;
+  if(u.liveBuildKey===key && u.liveBuildHTML && Date.now()-(u.liveBuildAt||0) < 60000){ el.innerHTML = u.liveBuildHTML; return; }
+  let p; try{ p = await api('/api/live/plan'); }catch(e){ el.innerHTML = `<div class="empty small">${esc(e.message)}</div>`; return; }
+  if(!$('#livebuild') || !p?.champion) return;
+  const ii = id => id ? `<img src="${iImg(id)}" title="${esc(S.items[id]?.name||'')}">` : '';
+  const perks = p.perks||[];
+  const runeRow = perks.length ? `<div class="lprunes"><img class="ks" src="${pImg(perks[0])}" title="${esc(S.perk?.[perks[0]]?.name||'')}">${perks.slice(1,6).map(x=>`<img src="${pImg(x)}" title="${esc(S.perk?.[x]?.name||'')}">`).join('')}<i class="sep"></i>${perks.slice(6).map(x=>`<img class="sh" src="${pImg(x)}">`).join('')}</div>` : '<span class="dim small">rune non lette</span>';
+  const seq = (p.skillSeq||'').slice(0,6).split('').map(k=>`<b class="sk">${k}</b>`).join('');
+  u.liveBuildKey = key; u.liveBuildAt = Date.now();
+  u.liveBuildHTML = `<div class="ctitle"><h2>Il tuo piano · ${esc(champ(p.champion).name)}</h2><span class="sp"></span>${p.opponent?`<span class="tiny dim">contro ${esc(champ(p.opponent).name)}</span>`:''}</div>
+    <div class="lpsec"><span class="lpl">Rune</span>${runeRow}</div>
+    <div class="lpsec"><span class="lpl">Incantesimi</span><div class="lpi">${(p.spells||[]).filter(Boolean).map(x=>`<img src="${sImg(x)}">`).join('')}</div>
+      <span class="lpl" style="margin-left:18px">Abilità</span><div class="lpsk">${p.skills?`<b>${esc(p.skills.replace(/>/g,' › '))}</b>`:''}${seq?`<span class="tiny dim">inizio</span>${seq}`:''}</div></div>
+    ${p.starting?.length?`<div class="lpsec"><span class="lpl">Inizio</span><div class="lpi">${p.starting.map(ii).join('')}</div></div>`:''}
+    <div class="lpsec"><span class="lpl">Oggetti</span><div class="lpi path">${[...(p.core||[]).slice(0,1), p.boots, ...(p.core||[]).slice(1)].filter(Boolean).map(ii).join('<span class="ar">›</span>')}</div></div>
+    ${p.after?.length?`<div class="lpsec"><span class="lpl">Poi</span><div class="lpi dimi">${p.after.map(ii).join('')}</div></div>`:''}`;
   $('#livebuild').innerHTML = u.liveBuildHTML;
 }
 function liveRow(p, side, i){
@@ -1408,6 +1424,7 @@ function pageSettings(m){
       <div class="card"><h2>Aspetto</h2>
         <div class="setting"><div class="lbl"><b>Tema</b></div><div class="seg"><button data-act="theme" data-k="dark" class="${s.theme!=='light'?'on':''}">Scuro</button><button data-act="theme" data-k="light" class="${s.theme==='light'?'on':''}">Chiaro</button></div></div>
         <div class="setting"><div class="lbl"><b>Versione</b><span class="small muted">Gli aggiornamenti arrivano da soli</span></div><span class="small">${esc(S.st?.update?.current||'')}</span></div>
+        <div class="setting"><div class="lbl"><b>Dimensione interfaccia</b><small id="uisv">${Math.round((s.uiScale||0.9)*100)}%</small></div><input type="range" min="0.7" max="1.2" step="0.05" value="${s.uiScale||0.9}" data-setnum="uiScale" oninput="document.getElementById('uisv').textContent=Math.round(this.value*100)+'%'" style="width:170px"></div>
         <div class="setting"><div class="lbl"><b>Animazioni</b></div>${sw('animations',s.animations!==false)}</div>
         <div class="setting"><div class="lbl"><b>Avvia con Windows</b><span class="small muted">Parte nascosta vicino all'orologio e si apre da sola in champion select</span></div>${sw('autostart',!!s.autostart)}</div>
         <div class="setting"><div class="lbl"><b>Notifiche di Windows</b><span class="small muted">Partita trovata, build importata, LP guadagnati o persi</span></div>${sw('notifications',s.notifications!==false)}</div>

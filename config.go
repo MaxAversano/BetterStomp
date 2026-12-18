@@ -111,6 +111,7 @@ type Settings struct {
 	LeaguePath     string          `json:"leaguePath"`
 	Premium        bool            `json:"premium"` // non più usato: tutto è gratuito
 	Animations     bool            `json:"animations"`
+	UIScale        float64         `json:"uiScale"` // dimensione dell'interfaccia dell'app (1 = 100%)
 	OpggOff        bool            `json:"opggOff"` // non usare i dati OP.GG (solo motore/server)
 	Overlay        OverlaySettings `json:"overlay"`
 	Stream         StreamSettings  `json:"stream"`
@@ -119,7 +120,7 @@ type Settings struct {
 func defaultSettings() Settings {
 	return Settings{
 		Theme: "dark", Region: "euw1", AutoRunes: true, AutoSpells: true, AutoItems: true,
-		FlashKey: "F", DefaultMode: "ranked", DefaultTier: "auto", EngineEnabled: true, Animations: true,
+		FlashKey: "F", DefaultMode: "ranked", DefaultTier: "auto", EngineEnabled: true, Animations: true, UIScale: 0.9,
 		Overlay: OverlaySettings{
 			Enabled: true, Scale: 1, Layout: 5,
 			CS:         Widget{On: true, X: 0.9165, Y: 0.125},
