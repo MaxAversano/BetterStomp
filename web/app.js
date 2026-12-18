@@ -173,6 +173,9 @@ async function poll(){
   navSel.innerHTML = 'Champion Select' + (c.phase==='ChampSelect'?'<span class="live"></span>':'');
   // in champion select l'app si porta da sola sulla schermata di aiuto
   if(c.phase==='ChampSelect' && S.lastPhase!=='ChampSelect' && route()[0]!=='select'){ location.hash='#/select'; }
+  // in partita tengo aggiornati i giocatori (servono anche alla Champion Select se il client non dà la lobby)
+  if((c.phase==='InProgress'||S.st.inGame) && !S._rosterBusy && Date.now()-(S._rosterAt||0) > 20000){ S._rosterBusy=true; api('/api/live/roster').then(d=>{ if(d?.active){ S.ui.live=d; S._rosterAt=Date.now(); } }).catch(()=>{}).finally(()=>S._rosterBusy=false); }
+  if(c.phase!=='InProgress' && !S.st.inGame && S.ui.live){ S.ui.live=null; S.ui.liveBuildKey=''; }
   const navLive = document.querySelector('.nav a[data-p=partita]');
   if(navLive) navLive.innerHTML = 'Partita live' + (c.phase==='InProgress'||S.st.inGame?'<span class="live"></span>':'');
   // entrando in partita l'app passa da sola alla pagina con i dieci giocatori
@@ -293,7 +296,22 @@ async function pageLive(m, r, soft){
   const col = (list, side) => `<div class="card livecol ${side}"><div class="lch"><b>${side==='ally'?'La tua squadra':'Squadra nemica'}</b><span class="sp"></span><span class="small dim">${esc((side==='ally'?d.avgAlly:d.avgEnemy)||'')}</span></div>${dmg(list)}${side==='enemy'?enemyAdvice(list.map(p=>p.champion)):allyRisk(list.filter(p=>!p.me))}
     <div class="col gap6 mt8">${list.map((p,i)=>liveRow(p, side, i)).join('')}</div></div>`;
   put($('#livebody'), `${mu}<div class="grid2 mt12 livegrid">${col(d.allies,'ally')}${col(d.enemies,'enemy')}</div>
+    ${d.myChamp?`<div class="card cbcard mt12" id="livebuild"><div class="loading"><span class="spinner"></span>Carico la tua build…</div></div>`:''}
     <div class="tiny dim mt8" style="text-align:center">Clicca un giocatore per la sua scheda completa · si aggiorna ogni 15 secondi</div>`, soft);
+  if(d.myChamp && $('#livebuild') && (!soft || !$('#livebuild #buildbox'))) liveBuild(d);
+}
+// la tua build (adattata all'avversario di corsia) anche in partita
+async function liveBuild(d){
+  const u = S.ui, el = $('#livebuild'); if(!el) return;
+  const mode = d.mode || 'ranked', key = `${d.myChamp}|${d.myPos}|${mode}|${d.opponent||0}`;
+  if(u.liveBuildKey===key && u.liveBuildHTML){ el.innerHTML = u.liveBuildHTML; return; }
+  let r; try{ r = await api(`/api/champion?id=${d.myChamp}&mode=${mode}&tier=auto&pos=${isPos(mode)?(d.myPos||''):''}&vs=${isPos(mode)?(d.opponent||0):0}`); }catch(e){ el.innerHTML = `<div class="empty small">${esc(e.message)}</div>`; return; }
+  if(!$('#livebuild')) return;
+  const b = r.build;
+  u.chData = r; u.chKey = d.myChamp; u.chMode = mode; u.variant = 0; u.ksSel = undefined; u.runeSet = 0; u.editing = false;
+  u.liveBuildKey = key;
+  u.liveBuildHTML = `<div class="ctitle"><h2>La tua build · ${esc(champ(d.myChamp).name)}</h2><span class="sp"></span>${b.matchup?`<span class="small dim">adattata contro ${esc(champ(b.matchup.opponent).name)}</span>`:''}</div><div id="buildbox">${buildHTML(b, r.personal, 0, 'variant')}</div>`;
+  $('#livebuild').innerHTML = u.liveBuildHTML;
 }
 function liveRow(p, side, i){
   const g = p.wins+p.losses, wr = g ? p.wins/g : 0;
@@ -824,7 +842,13 @@ function selState(){
   const c = S.st?.client, cs = c?.champSelect, u = S.ui;
   const mine = [], theirs = [];
   let myPos = '', myChamp = 0, meIdx = 0;
-  const lobby = !cs && c?.phase==='InProgress' ? (c.lobby||[]) : [];
+  let lobby = !cs && c?.phase==='InProgress' ? (c.lobby||[]) : [];
+  // se il client non dà la lobby, uso i giocatori letti dalla partita (pagina Partita live)
+  if(!cs && !lobby.length && (c?.phase==='InProgress'||S.st?.inGame) && u.live?.active){
+    const rk = p => ({tier:p.tier, division:p.division, lp:p.lp, wins:p.wins, losses:p.losses});
+    lobby = [...u.live.allies.map(p=>({...p, team:1})), ...u.live.enemies.map(p=>({...p, team:2}))].map(p=>({puuid:p.puuid, name:p.name, champion:p.champion, team:p.team, ...rk(p)}));
+    if(!u.csPos && u.live.myPos) u.csPos = u.live.myPos;
+  }
   if(cs){
     cs.myTeam.forEach((p,i)=>{ const ch = p.championId||p.championPickIntent; const me = p.cellId===cs.localPlayerCellId; if(me) meIdx=i;
       mine.push({champ:u.over['a'+i]||ch, pos:p.assignedPosition?.toUpperCase()||'', name:p.gameName||'', me, puuid:p.puuid||''}); });
