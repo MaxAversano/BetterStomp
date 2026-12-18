@@ -210,6 +210,10 @@ func setupAPI(mux *http.ServeMux) {
 		jsonOut(w, map[string]any{"build": b, "personal": pb, "hasPersonal": has})
 	})
 
+	mux.HandleFunc("/api/live/roster", func(w http.ResponseWriter, r *http.Request) {
+		jsonOut(w, liveRoster())
+	})
+
 	mux.HandleFunc("/api/cs/suggest", func(w http.ResponseWriter, r *http.Request) {
 		var q CSSuggestReq
 		json.NewDecoder(r.Body).Decode(&q)

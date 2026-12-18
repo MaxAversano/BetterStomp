@@ -35,6 +35,25 @@ type LivePlayer struct {
 		Count  int `json:"count"`
 		Price  int `json:"price"`
 	} `json:"items"`
+	Runes struct {
+		Keystone struct {
+			ID int `json:"id"`
+		} `json:"keystone"`
+		Primary struct {
+			ID int `json:"id"`
+		} `json:"primaryRuneTree"`
+		Secondary struct {
+			ID int `json:"id"`
+		} `json:"secondaryRuneTree"`
+	} `json:"runes"`
+	Spells struct {
+		One struct {
+			Raw string `json:"rawDisplayName"`
+		} `json:"summonerSpellOne"`
+		Two struct {
+			Raw string `json:"rawDisplayName"`
+		} `json:"summonerSpellTwo"`
+	} `json:"summonerSpells"`
 }
 
 type LiveEvent struct {
@@ -227,6 +246,12 @@ type OCard struct {
 	CS      string  `json:"cs"`
 	CSSub   string  `json:"csSub"` // CS/min e riferimento
 	CSColor string  `json:"csColor"`
+	// blocco CS/min (il dato principale)
+	CSM      string  `json:"csm"`                // "7,4"
+	CSRef    string  `json:"csRef,omitempty"`    // "obiettivo 8,0" / "media Platino 7,1"
+	CSBar    float64 `json:"csBar"`              // CS/min ÷ riferimento (0..1,2)
+	CSDelta  string  `json:"csDelta,omitempty"`  // "−12 CS" / "+5 CS" rispetto al riferimento
+	CSDelCol string  `json:"csDeltaColor,omitempty"`
 	NoKDA   bool    `json:"noKda,omitempty"` // KDA spento nelle impostazioni
 	Rows    []OLine `json:"rows"`            // altre statistiche (GPM, KP, LVL)
 	Objs    []OLine `json:"objs"`            // timer obiettivi
@@ -235,6 +260,8 @@ type OCard struct {
 type OTeams struct {
 	Ally  []OTeamRow `json:"ally"`
 	Enemy []OTeamRow `json:"enemy"`
+	AvgA  string     `json:"avgAlly,omitempty"`
+	AvgE  string     `json:"avgEnemy,omitempty"`
 }
 
 type OTeamRow struct {
@@ -247,6 +274,9 @@ type OTeamRow struct {
 	WRCol   string `json:"wrColor"`
 	Games   string `json:"games"`
 	Me      bool   `json:"me"`
+	Tag     string `json:"tag,omitempty"`    // OTP, serie, smurf…
+	TagCol  string `json:"tagColor,omitempty"`
+	ChampLn string `json:"champLine,omitempty"` // partite recenti col campione
 }
 
 type OTile struct {
@@ -699,6 +729,9 @@ var tierCol = map[string]string{"IRON": "#8C8C8C", "BRONZE": "#C0814F", "SILVER"
 
 // schermata di caricamento: le due squadre affiancate, con rango e win rate della stagione
 func loadingWidget(lobby []LobbyPlayer, o OverlaySettings) OWidget {
+	if ro := rosterCached(); ro != nil && len(ro.Allies)+len(ro.Enemies) > 0 {
+		return loadingWidgetRoster(ro, o)
+	}
 	t := &OTeams{}
 	me := ""
 	if s := getClientState().Summoner; s != nil {
@@ -939,22 +972,41 @@ func mainWidget(o OverlaySettings, d *LiveData, me *LivePlayer, gt float64, obj 
 		c := &OCard{Champ: champDDID(me.ChampionName), KDA: fmt.Sprintf("%d / %d / %d", me.Scores.Kills, me.Scores.Deaths, me.Scores.Assists), CS: fmt.Sprint(cs), CSColor: colText, Objs: obj}
 		c.NoKDA = !o.BenchKDA
 		c.CSSub = fmt1(csm) + "/min"
-		ref := 0.0
+		c.CSM = fmt1(csm)
+		ref, refName := 0.0, ""
 		if o.CSGoalValue > 0 {
-			ref = o.CSGoalValue
+			ref, refName = o.CSGoalValue, "obiettivo"
 		} else if hasBench {
-			ref = bCSM
+			b, lbl := benchFor(o, me)
+			if n := tierIT[lbl]; n != "" {
+				lbl = n
+			}
+			ref, refName = b.CSM, "media "+lbl
+			if strings.HasSuffix(autoTier(), "+") && (o.CSGoalTier == "" || o.CSGoalTier == "auto") {
+				refName += "+"
+			}
 		}
-		if ref > 0 {
-			c.CSSub += "  ·  rif. " + fmt1(ref)
-			c.CSColor = cmpCol(csm, ref)
+		if ref > 0 && gt > 90 {
+			// quanti CS mancano (o avanzano) rispetto a chi fa esattamente il riferimento dal primo minion (1:05)
+			want := ref * math.Max(0, mins-65.0/60)
+			diff := float64(cs) - want
+			cmpRef := ref * math.Max(0, mins-65.0/60) / mins // riferimento "al minuto" sul tempo totale, come il tuo
+			c.CSColor = cmpCol(csm, cmpRef)
+			c.CSRef = refName + " " + fmt1(ref)
+			c.CSBar = math.Min(1.2, csm/math.Max(0.1, cmpRef))
+			n := int(math.Round(diff))
+			if n >= 0 {
+				c.CSDelta, c.CSDelCol = fmt.Sprintf("+%d CS", n), colGood
+			} else {
+				c.CSDelta, c.CSDelCol = fmt.Sprintf("−%d CS", -n), colBad
+			}
 		}
 		for _, l := range w.Lines {
 			if l.Text == "GPM" || l.Text == "KP" || l.Text == "LVL" {
 				c.Rows = append(c.Rows, l)
 			}
 		}
-		w.Card, w.Lines, w.Title, w.Width = c, nil, "", 200
+		w.Card, w.Lines, w.Title, w.Width = c, nil, "", 220
 		return w
 	}
 	if o.Compact {
@@ -1001,4 +1053,71 @@ func effectiveCS(me *LivePlayer) int {
 		return v
 	}
 	return api
+}
+
+// versione completa: ruoli in ordine, campione, rango, win rate, partite col campione e etichette
+func loadingWidgetRoster(ro *LiveRoster, o OverlaySettings) OWidget {
+	t := &OTeams{}
+	conv := func(p LiveRosterPlayer) OTeamRow {
+		r := OTeamRow{Name: p.Name, Rank: "Senza rango", RankCol: colMuted, WRCol: colMuted, Me: p.Me}
+		if p.Champion > 0 {
+			r.ChampNm = champName(p.Champion)
+			static.mu.RLock()
+			r.Champ = static.Champs[p.Champion].ID
+			static.mu.RUnlock()
+		}
+		if p.Puuid == "" && !p.Me {
+			r.Rank = "…"
+		}
+		if p.Tier != "" && p.Tier != "NONE" {
+			r.Rank = rankShort(p.Tier, p.Division)
+			if p.Tier != "MASTER" && p.Tier != "GRANDMASTER" && p.Tier != "CHALLENGER" || p.LP > 0 {
+				r.Rank += fmt.Sprintf(" · %d LP", p.LP)
+			}
+			r.RankCol = tierCol[p.Tier]
+		}
+		if g := p.Wins + p.Losses; g > 0 && p.Losses > 0 {
+			wr := float64(p.Wins) / float64(g)
+			r.WR = fmt.Sprintf("%d%%", int(wr*100+0.5))
+			r.Games = fmt.Sprintf("%d partite", g)
+			switch {
+			case wr >= 0.55:
+				r.WRCol = colGood
+			case wr < 0.47:
+				r.WRCol = colBad
+			default:
+				r.WRCol = colText
+			}
+		}
+		if p.ChampG > 0 {
+			r.ChampLn = fmt.Sprintf("%d su %d recenti col campione · %d%%", p.ChampG, len(p.Recent), int(100*float64(p.ChampW)/float64(p.ChampG)+0.5))
+			if len(p.Recent) < 10 {
+				r.ChampLn = fmt.Sprintf("%d recenti col campione · %d%%", p.ChampG, int(100*float64(p.ChampW)/float64(p.ChampG)+0.5))
+			}
+		} else if p.Mastery != nil && p.Mastery.Points > 0 {
+			r.ChampLn = "maestria " + fmtK(p.Mastery.Points)
+		}
+		if len(p.Tags) > 0 {
+			r.Tag = p.Tags[0]
+			r.TagCol = "#FFB547"
+			if p.Threat >= 2 {
+				r.TagCol = colBad
+			}
+			if strings.Contains(r.Tag, "perse") || strings.HasPrefix(r.Tag, "Primo") {
+				r.TagCol = colGood // buona notizia per te se è un nemico
+				if p.Team == 1 {
+					r.TagCol = colMuted
+				}
+			}
+		}
+		return r
+	}
+	for _, p := range ro.Allies {
+		t.Ally = append(t.Ally, conv(p))
+	}
+	for _, p := range ro.Enemies {
+		t.Enemy = append(t.Enemy, conv(p))
+	}
+	t.AvgA, t.AvgE = ro.AvgAlly, ro.AvgEnemy
+	return OWidget{ID: "loading", Key: "loading", Icons: true, Locked: o.Loading.Locked, X: o.Loading.X, Y: o.Loading.Y, Anchor: "center", Title: "SQUADRE  ·  Ctrl+T", Accent: colAccent, Width: 860, Teams: t}
 }

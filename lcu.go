@@ -391,6 +391,11 @@ func lcuLoop() {
 				clientState.Lobby = nil
 			}
 			stateMu.Unlock()
+			if phase != "InProgress" && phase != "GameStart" {
+				rosterMu.Lock()
+				rosterLast = nil // la prossima partita riparte da zero
+				rosterMu.Unlock()
+			}
 			if phase == "EndOfGame" || phase == "Lobby" {
 				if phase == "EndOfGame" {
 					lastProfile = time.Time{} // rango e LP aggiornati subito dopo la partita

@@ -704,3 +704,29 @@ body.csfocus .side{display:none}
 .cscenter .kschip{padding:4px 8px;gap:4px;font-size:12.5px}
 .cscenter .kschip img{width:22px;height:22px}
 .cscenter .kschips>.tiny{flex-basis:100%;margin-left:0!important;text-align:right}
+
+/* Partita live */
+.ph{display:flex;align-items:center;gap:12px;margin-bottom:12px}.ph h1{margin:0}
+.livemu{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid rgba(124,108,255,.3);background:rgba(124,108,255,.07)}
+.livemu .ic.l{width:44px;height:44px;border-radius:12px}
+.livemu .vs{font-weight:900;font-size:12px;color:var(--muted)}
+.livecol{padding:12px}
+.livecol.ally .lch b{color:#38D6FF}.livecol.enemy .lch b{color:#FF5C7A}
+.lch{display:flex;align-items:center;gap:8px;margin-bottom:8px;text-transform:uppercase;letter-spacing:1.2px;font-size:12px}
+.livecol .dmgbar{height:5px;border-radius:3px;background:#5b8cff;overflow:hidden}.livecol .dmgbar i{display:block;height:100%;background:#ff7a50}
+.liverow{display:flex;gap:12px;align-items:center;padding:10px;border-radius:12px;background:rgba(255,255,255,.025);border:1px solid transparent;border-left:3px solid transparent;cursor:pointer;transition:.15s;min-height:74px}
+.liverow:hover{background:rgba(255,255,255,.055)}
+.liverow.me{border-color:rgba(56,214,255,.35)}
+.liverow.threat1{border-left-color:#FFB547}.liverow.threat2{border-left-color:#FF5C7A}
+.lvic{position:relative;flex:none;width:56px;height:56px}
+.lvic .ic.l{width:52px;height:52px;border-radius:12px}
+.lvsp{position:absolute;right:-6px;bottom:-4px;display:flex;flex-direction:column;gap:2px}
+.lvsp img{width:18px;height:18px;border-radius:5px;border:1px solid #0d0f16}
+.lvks{position:absolute;left:-6px;bottom:-4px;width:22px;height:22px;border-radius:50%;background:#0d0f16;border:1px solid #2c2f3a}
+.lvn{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.lvn b{font-size:14px}
+.lvrk{display:flex;align-items:center;gap:4px;text-align:right;flex:none;min-width:150px;justify-content:flex-end}
+.lvrk>div{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.lvem{width:120px;height:68px;margin:-18px -40px -18px -44px;object-fit:contain;pointer-events:none}
+.lvform{display:flex;gap:3px;margin-top:2px}.lvform i{width:7px;height:7px;border-radius:2px;background:#FF5C7A}.lvform i.w{background:#3EE6A0}
+.mt2{margin-top:2px}.ell{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:1100px){.livegrid{grid-template-columns:1fr}}

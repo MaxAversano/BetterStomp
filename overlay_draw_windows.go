@@ -267,10 +267,13 @@ func drawObjIcon(hdc uintptr, name string, r rect) {
 func drawCard(hdc uintptr, w OWidget, x, y int32, k float64, interactive bool, s OverlaySettings) (rect, []iconHit) {
 	sc := func(v float64) int32 { return int32(v*k + 0.5) }
 	c := w.Card
-	width := sc(200)
+	width := sc(220)
 	pad := sc(14)
-	topH := sc(50)
-	csH := sc(46)
+	topH := sc(44)
+	csH := sc(56) // CS al minuto in grande
+	if c.CSRef != "" {
+		csH = sc(88) // + barra e riferimento
+	}
 	rowH := sc(20)
 	objH := sc(44)
 	onlyObjs := c.KDA == "" // riquadro con i soli timer degli obiettivi
@@ -278,6 +281,9 @@ func drawCard(hdc uintptr, w OWidget, x, y int32, k float64, interactive bool, s
 		topH, csH = 0, 0
 	} else if c.NoKDA {
 		topH = 0
+	}
+	if w.Icons && interactive && topH == 0 && !onlyObjs {
+		topH = sc(16) // spazio per lucchetto e ingranaggio sopra i CS
 	}
 	h := pad + topH + csH + rowH*int32(len(c.Rows)) + pad
 	if len(c.Objs) > 0 {
@@ -297,10 +303,11 @@ func drawCard(hdc uintptr, w OWidget, x, y int32, k float64, interactive bool, s
 	left := x + pad
 	right := x + width - pad
 	cy := y + pad
-	tx := left + sc(14)
 	if !onlyObjs && !c.NoKDA {
-		drawText(hdc, "KDA", rect{tx, cy, right, cy + sc(18)}, label, font(int(13*k+0.5), true), dtLeft)
-		drawText(hdc, c.KDA, rect{tx, cy + sc(18), right, cy + sc(46)}, label, font(int(18*k+0.5), true), dtLeft)
+		pSetTextCharacterExtra.Call(hdc, uintptr(sc(1.2)))
+		drawText(hdc, "KDA", rect{left, cy, right, cy + sc(16)}, muted, font(int(10.5*k+0.5), true), dtLeft)
+		pSetTextCharacterExtra.Call(hdc, 0)
+		drawText(hdc, c.KDA, rect{left, cy + sc(15), right, cy + sc(38)}, label, font(int(17*k+0.5), true), dtLeft)
 	}
 	var icons []iconHit
 	{
@@ -325,9 +332,26 @@ func drawCard(hdc uintptr, w OWidget, x, y int32, k float64, interactive bool, s
 	}
 	cy += topH
 	if !onlyObjs {
-		drawText(hdc, "CS", rect{left + sc(14), cy, right, cy + sc(18)}, label, font(int(13*k+0.5), true), dtLeft)
-		drawText(hdc, c.CS, rect{left + sc(14), cy + sc(18), left + sc(80), cy + csH}, rgb(c.CSColor), font(int(18*k+0.5), true), dtLeft)
-		drawText(hdc, c.CSSub, rect{left + sc(70), cy + sc(18), right, cy + csH}, muted, font(int(10.5*k+0.5), false), dtRight)
+		// 1) etichetta e CS totali   2) CS al minuto in grande   3) barra verso il riferimento + quanti CS mancano
+		pSetTextCharacterExtra.Call(hdc, uintptr(sc(1.2)))
+		drawText(hdc, "CS AL MINUTO", rect{left, cy, right, cy + sc(16)}, muted, font(int(10.5*k+0.5), true), dtLeft)
+		pSetTextCharacterExtra.Call(hdc, 0)
+		drawText(hdc, c.CS+" CS", rect{left, cy, right, cy + sc(16)}, label, font(int(11*k+0.5), true), dtRight)
+		big := font(int(32*k+0.5), true)
+		drawText(hdc, c.CSM, rect{left, cy + sc(14), right, cy + sc(54)}, rgb(c.CSColor), big, dtLeft)
+		bw := textWidth(hdc, c.CSM, big)
+		drawText(hdc, "/min", rect{left + bw + sc(4), cy + sc(30), right, cy + sc(50)}, muted, font(int(12*k+0.5), true), dtLeft)
+		if c.CSRef != "" {
+			by := cy + sc(58)
+			bar := rect{left, by, right, by + sc(6)}
+			roundRect(hdc, bar, sc(3), rgb("#2C2F3A"), rgb("#2C2F3A"))
+			fw := int32(float64(right-left) * math.Min(1, c.CSBar))
+			if fw > sc(6) {
+				roundRect(hdc, rect{left, by, left + fw, by + sc(6)}, sc(3), rgb(c.CSColor), rgb(c.CSColor))
+			}
+			drawText(hdc, c.CSRef, rect{left, by + sc(10), right, by + sc(28)}, muted, font(int(10.5*k+0.5), false), dtLeft|dtEndEllipsis)
+			drawText(hdc, c.CSDelta, rect{left, by + sc(10), right, by + sc(28)}, rgb(c.CSDelCol), font(int(11*k+0.5), true), dtRight)
+		}
 	}
 	cy += csH
 	for _, l := range c.Rows {
@@ -339,7 +363,7 @@ func drawCard(hdc uintptr, w OWidget, x, y int32, k float64, interactive bool, s
 		ew := textWidth(hdc, ex, ef)
 		drawText(hdc, ex, rect{left, cy, right, cy + rowH}, muted, ef, dtRight)
 		drawText(hdc, l.Right, rect{left, cy, right - ew, cy + rowH}, rgb(l.Color), font(int(11.5*k+0.5), true), dtRight)
-		drawText(hdc, l.Text, rect{left + sc(14), cy, right, cy + rowH}, muted, font(int(11.5*k+0.5), true), dtLeft)
+		drawText(hdc, l.Text, rect{left, cy, right, cy + rowH}, muted, font(int(11.5*k+0.5), true), dtLeft)
 		cy += rowH
 	}
 	if len(c.Objs) > 0 && !onlyObjs {
@@ -376,10 +400,15 @@ func drawTeams(hdc uintptr, w OWidget, x, y int32, k float64, interactive bool, 
 	if len(t.Enemy) > n {
 		n = len(t.Enemy)
 	}
-	width := sc(780)
+	width := sc(860)
 	pad := sc(16)
 	headH := sc(40)
 	rowH := sc(52)
+	for _, rr := range append(append([]OTeamRow{}, t.Ally...), t.Enemy...) {
+		if rr.ChampLn != "" {
+			rowH = sc(64) // terza riga: partite col campione
+		}
+	}
 	h := headH + rowH*int32(n) + pad
 	x -= width / 2
 	x, y = clampXY(x, y, width, h)
@@ -391,8 +420,13 @@ func drawTeams(hdc uintptr, w OWidget, x, y int32, k float64, interactive bool, 
 	for side, rows := range [][]OTeamRow{t.Ally, t.Enemy} {
 		cx := x + pad + int32(side)*(colW+pad)
 		title, col := "LA TUA SQUADRA", rgb("#38D6FF")
+		avg := t.AvgA
 		if side == 1 {
 			title, col = "SQUADRA NEMICA", rgb("#FF5C7A")
+			avg = t.AvgE
+		}
+		if avg != "" {
+			title += "  ·  MEDIA " + strings.ToUpper(avg)
 		}
 		fillRect(hdc, rect{cx, y + sc(14), cx + sc(3), y + sc(28)}, col)
 		pSetTextCharacterExtra.Call(hdc, uintptr(sc(1.6)))
@@ -403,18 +437,36 @@ func drawTeams(hdc uintptr, w OWidget, x, y int32, k float64, interactive bool, 
 			if p.Me {
 				roundRect(hdc, rect{cx - sc(6), cy + sc(2), cx + colW + sc(6), cy + rowH - sc(2)}, sc(10), rgb("#232733"), rgb("#2E3444"))
 			}
-			ps := sc(38)
+			ps := sc(40)
 			drawPortrait(hdc, p.Champ, p.ChampNm, cx+2, cy+(rowH-ps)/2, ps, col, k)
 			nx := cx + ps + sc(12)
-			rw := sc(120)
-			drawText(hdc, p.ChampNm, rect{nx, cy + sc(7), cx + colW - rw, cy + sc(26)}, rgb("#E6E8EE"), font(int(13*k+0.5), true), dtLeft|dtEndEllipsis)
-			drawText(hdc, p.Name, rect{nx, cy + sc(26), cx + colW - rw, cy + sc(44)}, muted, font(int(11*k+0.5), false), dtLeft|dtEndEllipsis)
-			drawText(hdc, p.Rank, rect{cx + colW - rw, cy + sc(7), cx + colW, cy + sc(26)}, rgb(p.RankCol), font(int(12*k+0.5), true), dtRight)
+			rw := sc(130)
+			top := cy + (rowH-sc(52))/2
+			if p.ChampLn != "" {
+				top = cy + sc(5)
+			}
+			cf := font(int(13*k+0.5), true)
+			drawText(hdc, p.ChampNm, rect{nx, top + sc(6), cx + colW - rw, top + sc(25)}, rgb("#E6E8EE"), cf, dtLeft|dtEndEllipsis)
+			if p.Tag != "" {
+				tx := nx + textWidth(hdc, p.ChampNm, cf) + sc(8)
+				tf := font(int(10*k+0.5), true)
+				tw := textWidth(hdc, p.Tag, tf) + sc(10)
+				if tx+tw < cx+colW-rw {
+					tc := rgb(p.TagCol)
+					roundRect(hdc, rect{tx, top + sc(7), tx + tw, top + sc(23)}, sc(5), rgb("#262A36"), tc)
+					drawText(hdc, p.Tag, rect{tx, top + sc(7), tx + tw, top + sc(23)}, tc, tf, dtCenter)
+				}
+			}
+			drawText(hdc, p.Name, rect{nx, top + sc(25), cx + colW - rw, top + sc(43)}, muted, font(int(11*k+0.5), false), dtLeft|dtEndEllipsis)
+			if p.ChampLn != "" {
+				drawText(hdc, p.ChampLn, rect{nx, top + sc(41), cx + colW - sc(8), top + sc(58)}, rgb("#B7BDCB"), font(int(10.5*k+0.5), false), dtLeft|dtEndEllipsis)
+			}
+			drawText(hdc, p.Rank, rect{cx + colW - rw, top + sc(6), cx + colW, top + sc(25)}, rgb(p.RankCol), font(int(12*k+0.5), true), dtRight)
 			sub := p.WR
 			if p.Games != "" {
 				sub += "  ·  " + p.Games
 			}
-			drawText(hdc, sub, rect{cx + colW - rw - sc(40), cy + sc(26), cx + colW, cy + sc(44)}, rgb(p.WRCol), font(int(11*k+0.5), true), dtRight)
+			drawText(hdc, sub, rect{cx + colW - rw - sc(40), top + sc(25), cx + colW, top + sc(43)}, rgb(p.WRCol), font(int(11*k+0.5), true), dtRight)
 			cy += rowH
 		}
 	}

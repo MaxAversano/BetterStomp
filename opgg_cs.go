@@ -63,7 +63,7 @@ type wl struct {
 }
 
 var (
-	sugMu      sync.Mutex
+	sugMu     sync.Mutex
 	matchupWL = map[string]wl{}
 	synergyWL = map[string]map[int]wl{}
 	synergyAt = map[string]time.Time{}
