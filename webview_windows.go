@@ -7,6 +7,7 @@ package main
 // torna alla finestra "app" di Edge.
 
 import (
+	"math"
 	"log"
 	"os"
 	"path/filepath"
@@ -315,6 +316,7 @@ func wvThread(dll, url string, res chan bool) {
 		wvController = ctrl
 		wvMu.Unlock()
 		wvResize()
+		wvZoom(getSettings().UIScale)
 		var wv uintptr
 		comCall(ctrl, 25, uintptr(unsafe.Pointer(&wv))) // get_CoreWebView2
 		if wv == 0 {
@@ -416,4 +418,17 @@ func wvDebug() any {
 	pGetClientRect.Call(h, uintptr(unsafe.Pointer(&cr)))
 	st, _, _ := pGetWindowLongPtr.Call(h, gwlStyle)
 	return map[string]any{"win": []int32{wr.l, wr.t, wr.r, wr.b}, "client": []int32{cr.l, cr.t, cr.r, cr.b}, "style": st, "ncc": ncCount.Load()}
+}
+
+// Dimensione dell'interfaccia: lo zoom vero della finestra (come Ctrl -), così la pagina riempie sempre tutta la finestra.
+func wvZoom(z float64) {
+	if z < 0.5 || z > 2 {
+		z = 0.9
+	}
+	wvMu.Lock()
+	c := wvController
+	wvMu.Unlock()
+	if c != 0 {
+		comCall(c, 8, uintptr(math.Float64bits(z))) // put_ZoomFactor (double: Go lo passa anche in XMM1)
+	}
 }

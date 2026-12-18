@@ -19,3 +19,5 @@ func setInner(h, dpr float64)          {}
 func frameInfo() any                   { return nil }
 func windowKind() string               { return "" }
 func openAppWindowExternal(url string) {}
+
+func wvZoom(z float64) {}

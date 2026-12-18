@@ -95,7 +95,7 @@ function applyTheme(){
   document.body.classList.toggle('noanim', s.animations===false);
   // dimensione dell'interfaccia (zoom della pagina, come Ctrl +/- nel browser)
   const z = s.uiScale>0 ? s.uiScale : 0.9;
-  if(document.documentElement.style.zoom !== String(z)) document.documentElement.style.zoom = z;
+  if(S._zoom !== z){ S._zoom = z; fetch(`/api/win?a=zoom&z=${z}`).catch(()=>{}); }
   const tb=document.getElementById('themebtn'); if(tb) tb.textContent = s.theme==='light' ? '☾' : '☀';
 }
 

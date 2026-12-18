@@ -71,6 +71,12 @@ func setupAPI(mux *http.ServeMux) {
 			go restartApp()
 			return
 		}
+		if q.Get("a") == "zoom" {
+			z, _ := strconv.ParseFloat(q.Get("z"), 64)
+			wvZoom(z)
+			w.WriteHeader(204)
+			return
+		}
 		if q.Get("a") == "restart" { // riavvia l'app (dopo un aggiornamento dell'exe)
 			w.WriteHeader(204)
 			go restartApp()
