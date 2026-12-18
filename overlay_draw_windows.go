@@ -496,17 +496,56 @@ func drawTeams(hdc uintptr, w OWidget, x, y int32, k float64, interactive bool, 
 	return r, icons
 }
 
-// Tab premuto: due colonne strette ai bordi dello schermo (la tabella del gioco sta al centro)
-func drawTeamSides(hdc uintptr, w OWidget, k float64) {
+// icona quadrata di un incantesimo dell'evocatore (Data Dragon), ridimensionata
+func spellBits(key string, size int) []byte {
+	ck := "spell:" + key + "|" + itoa(size)
+	portraitMu.Lock()
+	if px, ok := portraitPix[ck]; ok {
+		portraitMu.Unlock()
+		return px
+	}
+	portraitMu.Unlock()
+	v := static.version()
+	src := remoteImage("spell:"+key, "https://ddragon.leagueoflegends.com/cdn/"+v+"/img/spell/"+key+".png", filepath.Join(dataDir, "icone", "spell_"+key+".png"))
+	if src == nil {
+		return nil
+	}
+	b := src.Bounds()
+	px := make([]byte, size*size*4)
+	for y := 0; y < size; y++ {
+		for x := 0; x < size; x++ {
+			cr, cg, cb, _ := color.NRGBAModel.Convert(src.At(b.Min.X+x*b.Dx()/size, b.Min.Y+y*b.Dy()/size)).RGBA()
+			i := (y*size + x) * 4
+			px[i], px[i+1], px[i+2] = byte(cb>>8), byte(cg>>8), byte(cr>>8)
+		}
+	}
+	portraitMu.Lock()
+	portraitPix[ck] = px
+	portraitMu.Unlock()
+	return px
+}
+
+// Tab premuto: due colonne strette ai bordi dello schermo (la tabella del gioco sta al centro);
+// nella colonna dei nemici gli incantesimi si cliccano per far partire il timer
+func drawTeamSides(hdc uintptr, w OWidget, k float64) []iconHit {
 	sc := func(v float64) int32 { return int32(v*k + 0.5) }
 	t := w.Teams
-	colW := sc(250)
 	rowH := sc(50)
 	pad := sc(10)
-	muted := rgb("#8C93A3")
+	var icons []iconHit
 	for side, rows := range [][]OTeamRow{t.Ally, t.Enemy} {
 		if len(rows) == 0 {
 			continue
+		}
+		colW := sc(250)
+		hasSp := false
+		for _, p := range rows {
+			if len(p.Spells) > 0 {
+				hasSp = true
+			}
+		}
+		if hasSp {
+			colW = sc(300)
 		}
 		col := rgb("#38D6FF")
 		title, avg := "LA TUA SQUADRA", t.AvgA
@@ -514,6 +553,9 @@ func drawTeamSides(hdc uintptr, w OWidget, k float64) {
 			col, title, avg = rgb("#FF5C7A"), "NEMICI", t.AvgE
 		}
 		h := sc(30) + rowH*int32(len(rows)) + pad
+		if hasSp {
+			h += sc(18)
+		}
 		x := sc(16)
 		if side == 1 {
 			x = ovW - colW - sc(16)
@@ -537,6 +579,36 @@ func drawTeamSides(hdc uintptr, w OWidget, k float64) {
 			drawPortrait(hdc, p.Champ, p.ChampNm, x+pad, cy+(rowH-ps)/2, ps, col, k)
 			nx := x + pad + ps + sc(10)
 			right := x + colW - pad
+			// incantesimi a destra
+			if len(p.Spells) > 0 {
+				is := sc(28)
+				sx := right - int32(len(p.Spells))*(is+sc(5)) + sc(5)
+				for _, sp := range p.Spells {
+					ir := rect{sx, cy + (rowH-is)/2, sx + is, cy + (rowH-is)/2 + is}
+					ring := rgb("#2C2F3A")
+					if sp.Just {
+						ring = rgb("#FF5C7A")
+					}
+					roundRect(hdc, rect{ir.l - sc(2), ir.t - sc(2), ir.r + sc(2), ir.b + sc(2)}, sc(6), ring, ring)
+					if px := spellBits(sp.Icon, int(is)); px != nil {
+						blitBGRA(hdc, ir.l, ir.t, int(is), px)
+					} else {
+						fillRect(hdc, ir, rgb("#2C2F3A"))
+					}
+					if sp.Left > 0 { // in ricarica: riquadro scuro con il tempo
+						fillRect(hdc, ir, rgb("#11131A"))
+						txt := mmssShort(sp.Left)
+						tc := rgb("#E6E8EE")
+						if sp.Left < 30 {
+							tc = rgb("#F5C451")
+						}
+						drawText(hdc, txt, ir, tc, font(int(10*k+0.5), true), dtCenter)
+					}
+					icons = append(icons, iconHit{"spells", "spell:" + sp.Key, rect{ir.l - 3, ir.t - 3, ir.r + 3, ir.b + 3}})
+					sx += is + sc(5)
+				}
+				right = x + colW - pad - int32(len(p.Spells))*(sc(28)+sc(5)) - sc(4)
+			}
 			drawText(hdc, p.Rank, rect{nx, cy + sc(6), right, cy + sc(24)}, rgb(p.RankCol), font(int(12*k+0.5), true), dtLeft|dtEndEllipsis)
 			sub := p.WR
 			if p.Games != "" {
@@ -544,7 +616,7 @@ func drawTeamSides(hdc uintptr, w OWidget, k float64) {
 			}
 			sf := font(int(10.5*k+0.5), true)
 			drawText(hdc, sub, rect{nx, cy + sc(25), right, cy + sc(43)}, rgb(p.WRCol), sf, dtLeft|dtEndEllipsis)
-			if p.Tag != "" {
+			if p.Tag != "" && len(p.Spells) == 0 {
 				tf := font(int(9.5*k+0.5), true)
 				tw := textWidth(hdc, p.Tag, tf) + sc(10)
 				sw := textWidth(hdc, sub, sf)
@@ -555,8 +627,11 @@ func drawTeamSides(hdc uintptr, w OWidget, k float64) {
 					drawText(hdc, p.Tag, rect{tx, cy + sc(26), right, cy + sc(41)}, tc, tf, dtCenter)
 				}
 			}
-			_ = muted
 			cy += rowH
 		}
+		if hasSp {
+			drawText(hdc, "clic su un incantesimo quando lo usa · di nuovo per annullare", rect{x + pad, cy, x + colW - pad, cy + sc(16)}, rgb("#8C93A3"), font(int(9.5*k+0.5), false), dtCenter|dtEndEllipsis)
+		}
 	}
+	return icons
 }

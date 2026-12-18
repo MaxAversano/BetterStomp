@@ -1221,6 +1221,8 @@ const TIMERS = [['dragonFirst','Primo drago'],['dragonRespawn','Respawn drago'],
   ['baronBuff','Durata buff Barone'],['elderBuff','Durata buff Antico'],['relicFirst','ARAM: prime vite'],['relicRespawn','ARAM: respawn vite']];
 const OVF = [
   {k:'bench', on:'cs.on', ic:'📊', n:'Benchmarking', d:'CS, oro, KP, KDA e livello confrontati con l\'elo che scegli'},
+  {k:'loading', on:'loading.on', ic:'👥', n:'Squadre', d:'Schermata di caricamento e Ctrl+T: rango, win rate, partite col campione ed etichette dei dieci giocatori'},
+  {k:'spells', on:'spells.on', ic:'⚡', n:'Incantesimi nemici', d:'Tieni premuto TAB: ranghi ai lati dello schermo; clicca il Flash (o altro) di un nemico quando lo usa e parte il timer'},
 ];
 function pageOverlay(m){
   const o = S.settings.overlay;
@@ -1234,7 +1236,8 @@ function pageOverlay(m){
         <div class="card"><div class="setting"><div class="lbl"><b>Dimensione dei riquadri</b></div><input type="range" min="0.7" max="1.6" step="0.05" value="${o.scale}" data-setnum="overlay.scale" style="width:170px"></div>
           <div class="setting"><div class="lbl"><b>Riporta tutto com'era</b><small>Posizioni e durate predefinite</small></div><button class="btn ghost sm" data-act="resetoverlay">Ripristina</button></div></div>
         <div class="card"><h2>Scorciatoie in partita</h2><div class="hk">
-          <span><span class="kbd">TAB</span> (tenuto)</span><span>Sposta, blocca, imposta o chiudi i riquadri</span>
+          <span><span class="kbd">TAB</span> (tenuto)</span><span>Ranghi ai lati, clic sugli incantesimi nemici; sposta, blocca o chiudi i riquadri</span>
+          <span><span class="kbd">Ctrl</span>+<span class="kbd">T</span></span><span>Mostra/nascondi le squadre</span>
           <span><span class="kbd">Ctrl</span>+<span class="kbd">Shift</span>+<span class="kbd">E</span></span><span>Modalità modifica fissa (senza tenere TAB)</span>
           <span><span class="kbd">Ctrl</span>+<span class="kbd">Shift</span>+<span class="kbd">C</span></span><span>Benchmark completo / riassunto</span>
           <span><span class="kbd">Ctrl</span>+<span class="kbd">Shift</span>+<span class="kbd">O</span></span><span>Nascondi/mostra tutto l'overlay</span></div></div>
